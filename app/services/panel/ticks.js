@@ -5,6 +5,7 @@ const { discovery } = require('../../agent');
 const { ctxLimits } = require('../watch/watch');
 const { asksUser } = require('../watch/ops');
 const helper = require('../watch/helper');
+const { pickAccount } = require('../core/accounts');
 const {
   settings, manager, timeline, meter, watch, presence, pending, ops,
   sharedConfigDir, findSession, sessionStatus, pushEvent, runningLead, pasteTo, lastQuota, trustsDir,
@@ -146,7 +147,7 @@ function watchTick() {
       members: memberSnapshot(g, live).map((m) => ({ session: m.session, status: m.status, info: m.info })),
     })),
     quota: lastQuota() && Date.now() - lastQuota().fetchedAt < 10 * 60 * 1000 ? lastQuota() : null,
-    meter, accounts: settings.accounts, settings: { ...settings, watch: cfg },
+    meter, accounts: settings.accounts, settings, cfg,
     leadStatus: (lead) => sessionStatus(lead, live).status,
     canHost: (accountId, group) => {
       const project = store.loadProjects().find((p) => p.id === group.projectId);
@@ -167,7 +168,7 @@ function watchTick() {
       continue;
     }
     if (helperBusy.has(g.id)) continue;
-    const account = helper.pickAccount(settings.accounts, input.quota);
+    const account = pickAccount(settings.accounts, input.quota);
     if (!account) {
       applyDecisions(helper.validate(todo, []), cfg);
       continue;

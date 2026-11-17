@@ -3,7 +3,7 @@ const store = require('../core/store');
 const { discovery } = require('../../agent');
 const { sessionStats } = require('../core/usage');
 const { MODELS, EFFORTS, PERMISSION_MODES } = require('../core/options');
-const helper = require('../watch/helper');
+const { pickAccount } = require('../core/accounts');
 const optimizer = require('../setup/optimizer');
 const roleadvisor = require('../setup/roleadvisor');
 const prompts = require('../core/prompts');
@@ -39,7 +39,7 @@ route('POST', '/api/setup/optimize', async (req) => {
   const raw = Array.isArray(body.rows) ? body.rows.slice(0, 12) : [];
   if (!raw.length) throw new HttpError(400, 'Optimize edilecek satır yok.');
   const quota = await cachedQuota().catch(() => lastQuota());
-  const account = helper.pickAccount(settings.accounts, quota);
+  const account = pickAccount(settings.accounts, quota);
   if (!account) throw new HttpError(409, 'Kotası olan hesap yok.');
 
   const inventory = caps.inventory(settings.accounts).filter((x) => x.kind !== 'project' || (x.projects || []).includes(project.path));
@@ -136,7 +136,7 @@ route('POST', '/api/roles/([\\w-]+)/optimize', async (req, m) => {
     persona: text('persona'), gorevler: text('gorevler'), sinirlar: text('sinirlar'),
   };
   const quota = await cachedQuota().catch(() => lastQuota());
-  const account = helper.pickAccount(settings.accounts, quota);
+  const account = pickAccount(settings.accounts, quota);
   if (!account) throw new HttpError(409, 'Kotası olan hesap yok.');
 
   // Proje skill'leri yalnızca kendi projesinde görünür; rolün genel tanımı için katalog dışı.

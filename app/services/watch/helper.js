@@ -10,14 +10,6 @@ const prompts = require('../core/prompts');
 
 const CWD = path.join(os.tmpdir(), 'maestro-helper');
 
-// Kota satırlarından en çok kotası kalan hesap (iki pencereden küçüğüne göre); yardımcı model onun hesabıyla çalışır.
-function pickAccount(accounts, quota) {
-  const left = (r) => (r.status !== 'canlı' || r.blocked ? -1 : Math.min(...[r.five, r.week].filter(Boolean).map((b) => 100 - b.used), 100));
-  const rows = ((quota && quota.rows) || []).slice().sort((a, b) => left(b) - left(a));
-  const best = rows[0] && left(rows[0]) > 5 ? accounts.find((a) => a.id === rows[0].accountId) : null;
-  return best || accounts[0] || null;
-}
-
 // cands: [{ sid, name, why, options: [{ id, text }], def }], context: { accounts: [...], members: { sid: {...} } }
 function ask(account, cands, context) {
   return new Promise((resolve, reject) => {
@@ -63,4 +55,4 @@ function validate(cands, decisions) {
   });
 }
 
-module.exports = { ask, validate, pickAccount };
+module.exports = { ask, validate };

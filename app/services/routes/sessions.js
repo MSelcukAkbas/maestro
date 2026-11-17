@@ -2,7 +2,7 @@
 // şefin isteklerine onay / ret ve bekçi işleminin iptali.
 const store = require('../core/store');
 const prompts = require('../core/prompts');
-const helper = require('../watch/helper');
+const { pickAccount } = require('../core/accounts');
 const promptdev = require('../setup/promptdev');
 const { KIND_TEXT, describe: describeRequest } = require('../team/team');
 const {
@@ -138,7 +138,7 @@ route('POST', '/api/sessions/([\\w-]+)/improve-prompt', async (req, m) => {
   const role = settings.roles.find((r) => r.id === session.roleId);
   const project = store.loadProjects().find((p) => p.id === group.projectId);
   const quota = await cachedQuota().catch(() => lastQuota());
-  const account = helper.pickAccount(settings.accounts, quota);
+  const account = pickAccount(settings.accounts, quota);
   if (!account) throw new HttpError(409, 'Kotası olan hesap yok.');
   const payload = {
     tur: 'mesaj',

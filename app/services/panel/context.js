@@ -7,6 +7,7 @@ const path = require('path');
 const store = require('../core/store');
 const prompts = require('../core/prompts');
 const { HttpError } = require('../core/errors');
+const { quotaLeft } = require('../core/accounts');
 const { discovery } = require('../../agent');
 const { quota: { allQuota } } = require('../../agent');
 const { sessionStats } = require('../core/usage');
@@ -198,13 +199,6 @@ function trustsDir(accountId, dir) {
     if (trusted.has(d.toLowerCase())) return true;
     if (path.dirname(d) === d) return false;
   }
-}
-
-// Kalan kota yüzdesi: iki pencereden küçük olanı; dolu hesap 0.
-function quotaLeft(row) {
-  if (row.blocked) return 0;
-  const vals = [row.five, row.week].filter(Boolean).map((b) => 100 - b.used);
-  return vals.length ? Math.min(...vals) : null;
 }
 
 // ---------- etkinlik: zaman çizelgesi örneklemesi ve iletişim ----------

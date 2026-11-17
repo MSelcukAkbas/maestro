@@ -6,12 +6,8 @@ const path = require('path');
 const prompts = require('../core/prompts');
 const { writeJsonAt } = require('../core/store');
 const { HttpError } = require('../core/errors');
+const { clean, short, fmt } = require('../core/text');
 
-const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
-function short(s, max) {
-  const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  return t.length > max ? t.slice(0, max - 1) + '…' : t;
-}
 
 const MAX_TITLE = 200;
 const MAX_BODY = 20000;
@@ -376,7 +372,6 @@ const NOTE_TOOLS = [
   },
 ];
 
-const fmt = (ts) => new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function noteLine(group, note) {
   return `#${note.id} "${note.title}" · ${actorName(group, note.by)} · ${fmt(note.createdAt)}${note.by === 'user' ? ' · [kullanıcı notu]' : ''}`;

@@ -8,13 +8,9 @@ const path = require('path');
 const os = require('os');
 const llm = require('../core/llm');
 const prompts = require('../core/prompts');
-const options = require('../core/options');
 
 const CWD = path.join(os.tmpdir(), 'maestro-helper');
-const MODELS = ['', ...options.MODELS];
-const EFFORTS = ['', ...options.EFFORTS];
-// plan önerilmez: plan modundaki üye komut çalıştıramaz, ekiple çalışırken takılır.
-const MODES = ['', ...options.PERMISSION_MODES.filter((m) => m !== 'plan')];
+const { SUGGEST_MODELS: MODELS, SUGGEST_EFFORTS: EFFORTS, SUGGEST_MODES: MODES } = require('../core/options');
 const TEXT_FIELDS = ['persona', 'gorevler', 'sinirlar'];
 const config = () => prompts.tool('rol-danismani').config;
 

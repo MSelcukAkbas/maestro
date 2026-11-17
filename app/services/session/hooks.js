@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { short } = require('../core/text');
 
 // Anahtar her açılışta yenilenir ve oturumlara ortam değişkeniyle verilir; dosyaya yazılmaz.
 const TOKEN_ENV = 'PANEL_HOOK_TOKEN';
@@ -49,11 +50,6 @@ function writeMcpConfig(dataDir, port, sessionId) {
   return file;
 }
 
-function short(s, max) {
-  const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  return t.length > max ? t.slice(0, max - 1) + '…' : t;
-}
-
 // Tool çağrısından "şu an ne yapıyor" satırı: tool adı ve hedefi (dosya adı, komut, arama deseni).
 function describeTool(name, input) {
   const i = input || {};
@@ -70,12 +66,12 @@ function describeTool(name, input) {
 // sessionId -> { status, waitKind, activity, ts }
 class HookState {
   constructor() {
-    this.token = crypto.randomBytes(24).toString('hex');
+    this.token = '';
     this.map = new Map();
   }
 
   tokenOk(given) {
-    if (typeof given !== 'string' || given.length !== this.token.length) return false;
+    if (typeof given !== 'string' || !this.token || given.length !== this.token.length) return false;
     return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(this.token));
   }
 

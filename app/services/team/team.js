@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
 const { writeJsonAt } = require('../core/store');
+const { clean, short, fmt } = require('../core/text');
 const { HttpError } = require('../core/errors');
 const { EFFORTS } = require('../core/options');
 
@@ -16,12 +17,6 @@ const KIND_TEXT = {
   settings: 'üyenin model / effort ayarını değiştir', caps: 'üyenin yeteneklerini değiştir',
 };
 
-const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
-function short(s, max) {
-  const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  return t.length > max ? t.slice(0, max - 1) + '…' : t;
-}
-const fmt = (ts) => new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 class Requests {
   constructor(dataDir) {

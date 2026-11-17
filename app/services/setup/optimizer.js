@@ -8,17 +8,14 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const llm = require('../core/llm');
+const { quotaLeft } = require('../core/accounts');
 const { tool: promptTool } = require('../core/prompts');
 
 const READ_TOOLS = 'Read,Grep,Glob';
 const MAX_ROWS = 12;
 const CWD = path.join(os.tmpdir(), 'maestro-helper');
-const options = require('../core/options');
 
-const MODELS = ['', ...options.MODELS];
-// plan önerilmez: plan modundaki üye komut çalıştıramaz, ekiple çalışırken takılır.
-const MODES = ['', ...options.PERMISSION_MODES.filter((m) => m !== 'plan')];
-const EFFORTS = ['', ...options.EFFORTS];
+const { SUGGEST_MODELS: MODELS, SUGGEST_MODES: MODES, SUGGEST_EFFORTS: EFFORTS } = require('../core/options');
 
 function readHead(file, max) {
   try {
@@ -101,8 +98,7 @@ function history(groups, stats, limit = 6) {
 function assignAccounts(rows, accounts, quota) {
   const left = new Map();
   for (const r of (quota && quota.rows) || []) {
-    if (r.status !== 'canlı' || r.blocked) continue;
-    const l = Math.min(...[r.five, r.week].filter(Boolean).map((b) => 100 - b.used), 100);
+    const l = quotaLeft(r, 100);
     if (l > 5 && accounts.some((a) => a.id === r.accountId)) left.set(r.accountId, l);
   }
   if (!left.size) return {};

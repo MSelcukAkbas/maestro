@@ -8,6 +8,7 @@ const path = require('path');
 const prompts = require('../core/prompts');
 const { writeJsonAt } = require('../core/store');
 const { HttpError } = require('../core/errors');
+const { clean } = require('../core/text');
 
 const STATUSES = ['todo', 'doing', 'review', 'done'];
 const STATUS_TEXT = { todo: 'yapılacak', doing: 'yapılıyor', review: 'review', done: 'bitti' };
@@ -18,10 +19,6 @@ const STATUS_ALIAS = {
   review: 'review', inceleme: 'review',
   done: 'done', bitti: 'done',
 };
-
-function clean(s, max) {
-  return String(s == null ? '' : s).trim().slice(0, max);
-}
 
 // Çok satırlı metni satır yapısını koruyarak girintiler; kart açıklaması ve notlar kısaltılmadan iletilir.
 function indent(s, pad) {

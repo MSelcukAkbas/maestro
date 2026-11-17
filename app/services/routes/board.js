@@ -3,7 +3,7 @@ const store = require('../core/store');
 const prompts = require('../core/prompts');
 const { resolveMember } = require('../team/board');
 const { cleanRef, listDocs, readDoc, searchDocs } = require('../team/docs');
-const helper = require('../watch/helper');
+const { pickAccount } = require('../core/accounts');
 const promptdev = require('../setup/promptdev');
 const { settings, boards, notes, HttpError, cleanText, boardGroup, cachedQuota, lastQuota } = require('../panel/context');
 const { route, readBody } = require('../panel/http');
@@ -31,7 +31,7 @@ route('POST', '/api/groups/([\\w-]+)/board-improve', async (req, m) => {
   const role = member && settings.roles.find((r) => r.id === member.roleId);
   const project = store.loadProjects().find((p) => p.id === g.projectId);
   const quota = await cachedQuota().catch(() => lastQuota());
-  const account = helper.pickAccount(settings.accounts, quota);
+  const account = pickAccount(settings.accounts, quota);
   if (!account) throw new HttpError(409, 'Kotası olan hesap yok.');
   const payload = { tur: 'kart', grup: g.name, proje: project ? project.name : '', baslik: title, mesaj: text };
   if (member) payload.hedef = { ad: member.name, rol: member.roleLabel, gorev: role ? String(role.gorevler || '').slice(0, 1200) : '' };

@@ -8,6 +8,7 @@ const path = require('path');
 const prompts = require('../core/prompts');
 const { writeJsonAt } = require('../core/store');
 const { PRICE_IN } = require('./meter');
+const { quotaLeft } = require('../core/accounts');
 
 const DEFAULTS = { enabled: true, act: true, ai: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
 const LEVELS = { normal: 1, 'yüksek': 2, kritik: 3 };
@@ -62,18 +63,6 @@ const when = (ts, now) => (ts - now > 20 * 3600 * 1000
 const draining = (row) => [row.five, row.week].some((b) => b && b.forecast && b.forecast.beforeReset);
 const k = (n) => `${Math.round(n / 1000)}k`;
 const mins = (ms) => (ms < 90 * 60 * 1000 ? `${Math.max(1, Math.round(ms / 60000))} dk` : `${(ms / 3600000).toFixed(1)} sa`);
-
-function watchSettings(settings) {
-  return { ...DEFAULTS, ...((settings && settings.watch) || {}) };
-}
-
-// Kalan kota: iki pencereden küçük olanı.
-function leftOf(row) {
-  if (!row || row.status !== 'canlı') return null;
-  if (row.blocked) return 0;
-  const vals = [row.five, row.week].filter(Boolean).map((b) => 100 - b.used);
-  return vals.length ? Math.min(...vals) : null;
-}
 
 class Watch {
   constructor(dataDir) {
@@ -131,12 +120,12 @@ class Watch {
     return { cost: ctx * p * 0.1 + NOTE_TOK * p * 5 + after * p * 1.25, after };
   }
 
-  // input: { groups: [{ group, lead, members: [{ session, status, info }] }], quota, meter, accounts, settings }
+  // input: { groups: [{ group, lead, members: [{ session, status, info }] }], quota, meter, accounts, settings, cfg }
   // Dönüş: grup -> { findings: [{ key, level, text, lead }], cands: [{ sid, gid, name, why, options, def }] }.
   // lead: true olan bulgu proje kararı gerektirir ve şefe gider; diğerleri yalnızca kayda geçer. cands: panelin
   // kendisinin yapabileceği hamle seçenekleri (compact, taşıma, yenileme, bekle) ve kural varsayılanı.
   evaluate(input, now = Date.now()) {
-    const cfg = watchSettings(input.settings);
+    const cfg = input.cfg;
     const rows = new Map(((input.quota && input.quota.rows) || []).map((r) => [r.accountId, r]));
     const accName = (id) => (input.accounts.find((a) => a.id === id) || {}).name || id;
     const fetchedAt = (input.quota && input.quota.fetchedAt) || null;
@@ -151,8 +140,8 @@ class Watch {
       // Hedef hesap bu proje klasörüne güven onayı vermiş olmalı; yoksa taşınan oturum açılışta güven sorusunda kalır.
       // Kendisi de sıfırlanmadan önce dolacak hesap ancak başka seçenek yoksa hedef olur.
       const roomy = (exceptId) => [...rows.values()]
-        .filter((r) => r.accountId !== exceptId && leftOf(r) != null && leftOf(r) >= MOVE_MIN_LEFT)
-        .sort((a, b) => draining(a) - draining(b) || leftOf(b) - leftOf(a));
+        .filter((r) => r.accountId !== exceptId && quotaLeft(r) != null && quotaLeft(r) >= MOVE_MIN_LEFT)
+        .sort((a, b) => draining(a) - draining(b) || quotaLeft(b) - quotaLeft(a));
       const bestTarget = (exceptId) => roomy(exceptId).find((r) => !input.canHost || input.canHost(r.accountId, group)) || null;
 
       // Üye için hamle seçenekleri; maliyet compact'ta eski hesaba, taşıma ve yenilemede yeni hesaba yazılır.
@@ -285,7 +274,7 @@ class Watch {
   // held: şef şu an mesaj alamadığı için bekletilen yeni kritik bulgu (yalnızca arayüze bildirim olarak gösterilir).
   // Şefe yalnızca proje kararı gerektiren bulgular gider; diğerleri kayda geçer, hamleleri panel yapar.
   tick(input, now = Date.now()) {
-    const cfg = watchSettings(input.settings);
+    const cfg = input.cfg;
     if (!cfg.enabled) return { sends: [], cands: [] };
     const all = this.evaluate(input, now);
     const sends = [];
@@ -358,4 +347,4 @@ class Watch {
   }
 }
 
-module.exports = { Watch, watchSettings, WATCH_DEFAULTS: DEFAULTS, ROLE_CTX, ctxLimits };
+module.exports = { Watch, WATCH_DEFAULTS: DEFAULTS, ROLE_CTX, ctxLimits };
