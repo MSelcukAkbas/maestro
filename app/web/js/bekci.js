@@ -31,7 +31,8 @@ function logKind(x) {
   const m = /^(karar|tamamlandı|olmadı|iptal):/.exec(x.text);
   return m ? { karar: ['karar', 'idle'], 'tamamlandı': ['yapıldı', 'busy'], 'olmadı': ['olmadı', 'danger'], iptal: ['iptal', ''] }[m[1]] : ['kayıt', ''];
 }
-// Geçerli bekçi ayarı (Ayarlar → Genel); bütün gruplar için tektir.
+// Geçerli bekçi ayarı (açık / hamle / Haiku düğmeleri); bütün gruplar için tektir. Eşikler arayüzde yok, sunucudaki ayarda kalır.
+const WATCH_DEFAULTS = { enabled: true, act: true, ai: true };
 function watchCfg() {
   return { ...WATCH_DEFAULTS, ...((state.settings && state.settings.watch) || {}) };
 }
@@ -108,8 +109,7 @@ const Bekci = {
               <h2>Bekçi</h2>
               <div class="note">Kota ve context düzenini yönetir: compact, hesap taşıma ve yenilemeyi kendisi yapar; şefe yalnızca proje kararı gerektiren durumları yazar. Buradaki düğmeler bütün grupların bekçisini değiştirir.</div>
             </div>
-            <div class="actions">${toggle('enabled', 'Açık')}${toggle('act', 'Hamleleri kendisi yapsın')}${toggle('ai', 'Kararı Haiku versin')}
-              <a class="btn small ghost" href="#/ayarlar/genel" title="Bekçi eşikleri">Eşikler</a></div>
+            <div class="actions">${toggle('enabled', 'Açık')}${toggle('act', 'Hamleleri kendisi yapsın')}${toggle('ai', 'Kararı Haiku versin')}</div>
           </div>
           <div class="bk-stats">
             ${stat('Durum', cfg.enabled ? 'Açık' : 'Kapalı', esc(bekciModeText(cfg)))}

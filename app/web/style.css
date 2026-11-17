@@ -546,9 +546,6 @@ body.work main { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .notif-btn { position: relative; }
 .notif-count { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .quota-pop.notif-pop { width: 380px; max-height: min(70vh, 560px); overflow: auto; gap: 9px; }
-.notif-helper { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; text-decoration: none; background: var(--surface-2); }
-.notif-helper:hover { border-color: #3a4152; }
-.notif-helper > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; }
 .notif-list { display: flex; flex-direction: column; }
 .notif-item { display: flex; flex-direction: column; gap: 4px; padding: 9px 2px; border-bottom: 1px solid var(--line-soft); text-decoration: none; font-size: 12px; line-height: 1.45; }
 .notif-item:last-child { border-bottom: 0; }

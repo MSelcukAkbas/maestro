@@ -15,9 +15,6 @@ const FORM_TABS = ['hesaplar', 'roller', 'genel'];
 // Salt okunur rolde kapatılan araçlar (services/core/prompts.js READ_ONLY_TOOLS ile aynı).
 const READ_ONLY_TOOLS = ['Edit', 'Write', 'NotebookEdit'];
 
-// Sunucudaki bekçi varsayılanlarıyla aynı (services/watch.js); ayar hiç kaydedilmediyse bunlar gösterilir.
-const WATCH_DEFAULTS = { enabled: true, act: true, ai: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
-
 const SettingsView = {
   mount({ tab, role }) {
     crumbs([{ label: 'Projeler', href: '#/' }, { label: 'Ayarlar' }]);
@@ -147,12 +144,6 @@ const SettingsView = {
         accounts: this.model.accounts,
         roles: this.model.roles.map(({ allowText, denyText, ...r }) => ({ ...r, allow: lines(allowText), deny: lines(denyText) })),
         allowedDirs: this.model.allowedText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-        port: Number(this.model.port),
-        watch: Object.fromEntries(Object.keys(WATCH_DEFAULTS).map((k) => {
-          const v = this.model[`watch.${k}`] ?? (this.model.watch || {})[k] ?? WATCH_DEFAULTS[k];
-          return [k, typeof WATCH_DEFAULTS[k] === 'boolean' ? !!v : Number(v)];
-        })),
-        contextWindows: Object.fromEntries(FAMILIES.map((k) => [k, Number(this.model[`cw.${k}`] ?? (this.model.contextWindows || {})[k])])),
       };
       const r = await act(() => api('PUT', '/api/settings', body), 'Ayarlar kaydedildi.');
       if (r) {
@@ -160,7 +151,6 @@ const SettingsView = {
         await refresh().catch(() => {});
         this.renderHead();
         this.loadCaps();
-        if (r.restartNeeded) toast('Port değişikliği sunucu yeniden başlatılınca geçerli olur.');
       }
     } else if (a === 'notify') {
       if (b.checked) {
@@ -442,39 +432,13 @@ const SettingsView = {
 
   tabGeneral() {
     const m = this.model;
-    const wv = (k) => m[`watch.${k}`] ?? (m.watch || {})[k] ?? WATCH_DEFAULTS[k];
     return `
         <section class="section">
-          <div class="section-head"><h2>Sunucu</h2></div>
-          <div class="card set-card grid2">
-            <div class="field"><label for="s-port">Port</label><input id="s-port" type="number" data-f="port" value="${esc(m.port)}"></div>
-            <div class="field"><span class="lbl">Oturum kabuğu</span><div class="mono" style="padding-top: 9px">${esc(m.shell)}</div></div>
-            <div class="field" style="grid-column: 1 / -1"><label for="s-dirs">İzinli proje klasörleri (her satıra bir klasör)</label>
+          <div class="section-head"><h2>İzinli klasörler</h2></div>
+          <div class="card set-card">
+            <div class="field"><label for="s-dirs">İzinli proje klasörleri (her satıra bir klasör)</label>
               <textarea id="s-dirs" rows="3" class="mono" data-f="allowedText">${esc(m.allowedText)}</textarea>
               <span class="note">Proje ve oturumlar yalnızca bu klasörlerin altında açılabilir.</span></div>
-          </div>
-        </section>
-        <section class="section">
-          <div class="section-head"><h2>Bekçi</h2><span class="count">bütün gruplar için geçerli; açık / hamle / Haiku düğmeleri grubun Bekçi görünümünde de var</span></div>
-          <div class="card set-card" style="display: grid; gap: 12.5px; grid-template-columns: repeat(auto-fit, minmax(162px, 1fr))">
-            <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.enabled" ${wv('enabled') ? 'checked' : ''}>Bekçi açık</label>
-            <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.act" ${wv('act') ? 'checked' : ''}>Hamleleri kendisi yapsın (compact, hesap taşıma, yenileme); kapalıyken yalnızca öneri bildirimi çıkar</label>
-            <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.ai" ${wv('ai') ? 'checked' : ''}>Kararı yardımcı model (Haiku) versin; kapalıyken panelin kuralları seçer</label>
-            ${[['quotaHalf', 'Kota yarılama uyarısı (% kullanıldı)'], ['quotaLow', 'Kritik kota (% kaldı)'], ['ctxWarn', 'Bağlam eşiği, eşiği olmayan roller (token)'], ['ctxHigh', 'Bağlam üst sınırı, eşiği olmayan roller (token)'], ['errStreak', 'Art arda hatalı tool'], ['stuckMin', 'Takılma süresi (dk)']]
-  .map(([k, label]) => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" type="number" data-f="watch.${k}" value="${esc(wv(k))}"></div>`).join('')}
-            <p class="note" style="grid-column: 1 / -1">Bekçi dakikada bir kota, bağlam ve takılma sinyallerine bakar. Kotası azalan üyeyi başka hesaba taşır, bağlamı büyüyeni compact eder ya da devir notu yazdırıp aynı adla sıfır bağlamla yeniden açar; bunları üye boştayken ya da işini bitirirken yapar, şefe yalnızca bilgi notu düşer. Seçimi, panelin ölçtüğü maliyetlere bakarak yardımcı model verir: CLAUDE.md, proje ve tool görmeden, en çok kotası kalan hesapta tek seferlik kısa bir çağrı (~1k token). Şefe yalnızca proje kararı gerektiren durumlar yazılır: hiçbir hesapta kota kalmaması, art arda hata, takılma.</p>
-          </div>
-        </section>
-        <section class="section">
-          <div class="section-head"><h2>Bağlam pencereleri</h2><span class="count">bağlam yüzdesi bu değerlerle hesaplanır</span></div>
-          <div class="card set-card" style="display: grid; gap: 12.5px; grid-template-columns: repeat(auto-fit, minmax(162px, 1fr))">
-            ${FAMILIES.map((k) => {
-            // Claude Code'un panelin model çağrılarında bildirdiği gerçek pencere; ayardan farklıysa gösterilir.
-            const real = (state.measuredWindows || {})[k];
-            const cur = Number(m[`cw.${k}`] ?? (m.contextWindows || {})[k]);
-            return `<div class="field"><label for="cw-${k}">${k[0].toUpperCase() + k.slice(1)} (token)</label><input id="cw-${k}" type="number" data-f="cw.${k}" value="${esc(m[`cw.${k}`] ?? ((m.contextWindows || {})[k] || ''))}">${real && real !== cur ? `<span class="note warn-note">Claude Code bildirdiği pencere: ${esc(fmtTok(real))}</span>` : ''}</div>`;
-          }).join('')}
-            <p class="note" style="grid-column: 1 / -1">Model ailesinin gerçek bağlam sınırı farklıysa buradan düzelt. %80'i geçen oturumlarda ⚠ işareti çıkar. Bekçi küçük pencerede eşikleri pencerenin %50 / %75'iyle sınırlar.</p>
           </div>
         </section>`;
   },

@@ -229,7 +229,7 @@ function meterTick() {
 }
 
 
-// Geçerli bekçi ayarı: varsayılanlar üstüne Ayarlar → Genel'deki değerler. Bütün gruplar için tektir.
+// Geçerli bekçi ayarı: varsayılanlar üstüne settings.json'daki değerler. Bütün gruplar için tektir.
 function watchCfg() {
   return { ...WATCH_DEFAULTS, ...(settings.watch || {}) };
 }
