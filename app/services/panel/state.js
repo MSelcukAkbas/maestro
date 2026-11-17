@@ -61,8 +61,7 @@ function setAutostart(enabled) {
 }
 
 // Grup içi mesajlar: her üyenin SendMessage çağrıları, alıcı adı grup üyeleriyle eşleştirilir.
-// Mesaj gövdeleri yanıtın çoğunu tutar (yüzlerce mesajda ~1 MB); liste yalnızca özeti alır, gövde açılınca ya da aranınca istenir.
-function groupActivity(gid, bodies = false) {
+function groupActivity(gid) {
   const g = store.viewGroups().find((x) => x.id === gid);
   if (!g) throw new HttpError(404, 'Grup bulunamadı.');
   // Yenilenen üyenin eski ve yeni oturumu aynı adı taşır; ad güncel üyeye eşlenir.
@@ -70,7 +69,7 @@ function groupActivity(gid, bodies = false) {
   const messages = [];
   for (const s of g.sessions) {
     for (const m of sessionMessages(discovery.transcriptPath(sharedConfigDir(), s.id))) {
-      messages.push({ ts: m.ts, from: s.id, to: byName.get(m.to) || null, toName: m.to, text: m.text, ...(bodies ? { body: m.body } : {}) });
+      messages.push({ ts: m.ts, from: s.id, to: byName.get(m.to) || null, toName: m.to, text: m.text });
     }
   }
   messages.sort((a, b) => a.ts - b.ts);

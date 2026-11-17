@@ -83,7 +83,6 @@ function applyObj(st, j) {
         // "ad [ref]" biçimindeki ek kaldırılır; eşleştirme oturum adıyla yapılır.
         to: String(c.input.to || '').replace(/\s*\[[0-9a-f]+\]\s*$/i, ''),
         text: (c.input.summary || firstLine(c.input.message)).slice(0, 200),
-        body: String(c.input.message || '').slice(0, 6000),
       });
       if (st.sent.length > MAX_SENT) st.sent.shift();
     }

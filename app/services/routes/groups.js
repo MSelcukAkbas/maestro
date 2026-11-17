@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const store = require('../core/store');
 const { discovery } = require('../../agent');
-const { sessionStats, sessionMessages } = require('../core/usage');
+const { sessionStats } = require('../core/usage');
 const exporter = require('../team/exporter');
 const { STATUS_TEXT } = require('../team/board');
 const { actorLabel } = require('../team/notes');
@@ -54,17 +54,7 @@ route('POST', '/api/groups/([\\w-]+)/resume', async (req, m) => {
 
 route('POST', '/api/groups/([\\w-]+)/sessions', async (req, m) => addSessionToGroup(m[1], await readBody(req)));
 
-route('GET', '/api/groups/([\\w-]+)/activity', async (req, m) => groupActivity(m[1], new URL(req.url, 'http://x').searchParams.get('bodies') === '1'));
-route('GET', '/api/groups/([\\w-]+)/message', async (req, m) => {
-  const q = new URL(req.url, 'http://x').searchParams;
-  const g = store.viewGroups().find((x) => x.id === m[1]);
-  const s = g && g.sessions.find((x) => x.id === q.get('from'));
-  if (!s) throw new HttpError(404, 'Mesaj bulunamadı.');
-  const ts = Number(q.get('ts'));
-  const hit = sessionMessages(discovery.transcriptPath(sharedConfigDir(), s.id)).find((x) => x.ts === ts);
-  if (!hit) throw new HttpError(404, 'Mesaj bulunamadı.');
-  return { body: hit.body };
-});
+route('GET', '/api/groups/([\\w-]+)/activity', async (req, m) => groupActivity(m[1]));
 
 route('POST', '/api/groups/([\\w-]+)/stop', async (req, m) => {
   const groups = store.loadGroups();
