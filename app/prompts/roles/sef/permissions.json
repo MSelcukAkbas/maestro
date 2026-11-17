@@ -5,6 +5,7 @@
     "Edit",
     "Write",
     "NotebookEdit",
-    "Bash"
+    "Bash",
+    "PowerShell"
   ]
 }
