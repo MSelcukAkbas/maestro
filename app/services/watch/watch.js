@@ -1,6 +1,5 @@
 // Bekçi: kota, bağlam ve takılma sinyallerini kurallarla değerlendirir. Panel ortamıyla ilgili hamleleri (compact,
-// hesap taşıma, yenileme) aday olarak çıkarır; hangisinin yapılacağına yardımcı model ya da kural varsayılanı karar
-// verir, panel uygular (server/ops.js). Şefe yalnızca proje kararı gerektiren durumlar yazılır: kritik (iş yarıda
+// hesap taşıma, yenileme) aday olarak çıkarır; kural varsayılanını panel uygular (watch/ops.js). Şefe yalnızca proje kararı gerektiren durumlar yazılır: kritik (iş yarıda
 // kalabilir) hemen, yüksek olanlar aralıklı tek mesajda. Aynı bulgu tekrar gönderilmez; seviyesi yükselirse ya da uzun
 // süre sürerse yeniden hatırlatılır.
 const fs = require('fs');
@@ -10,7 +9,7 @@ const { writeJsonAt } = require('../core/store');
 const { PRICE_IN } = require('./meter');
 const { quotaLeft } = require('../core/accounts');
 
-const DEFAULTS = { enabled: true, act: true, ai: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
+const DEFAULTS = { enabled: true, act: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
 const LEVELS = { normal: 1, 'yüksek': 2, kritik: 3 };
 const LEVEL_TEXT = { normal: 'normal', 'yüksek': 'YÜKSEK', kritik: 'KRİTİK' };
 const BATCH_EVERY = 10 * 60 * 1000;

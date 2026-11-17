@@ -47,7 +47,7 @@ route('PUT', '/api/settings', async (req) => {
   if (Array.isArray(body.allowedDirs)) next.allowedDirs = body.allowedDirs.map((d) => String(d).trim()).filter(Boolean);
   if (body.watch && typeof body.watch === 'object') {
     const w = watchCfg();
-    for (const key of ['enabled', 'act', 'ai']) if (body.watch[key] != null) w[key] = !!body.watch[key];
+    for (const key of ['enabled', 'act']) if (body.watch[key] != null) w[key] = !!body.watch[key];
     const num = (key, lo, hi) => {
       const v = Number(body.watch[key]);
       if (body.watch[key] != null && Number.isFinite(v) && v >= lo && v <= hi) w[key] = Math.round(v);

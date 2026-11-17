@@ -27,17 +27,16 @@ function when(ts) {
 }
 // Karar geçmişi kaydının türü, metnin önekinden.
 function logKind(x) {
-  if (x.key === 'helper') return x.level === 'yüksek' ? ['yardımcı model hatası', 'danger'] : ['yardımcı model', 'idle'];
   const m = /^(karar|tamamlandı|olmadı|iptal):/.exec(x.text);
   return m ? { karar: ['karar', 'idle'], 'tamamlandı': ['yapıldı', 'busy'], 'olmadı': ['olmadı', 'danger'], iptal: ['iptal', ''] }[m[1]] : ['kayıt', ''];
 }
-// Geçerli bekçi ayarı (açık / hamle / Haiku düğmeleri); bütün gruplar için tektir. Eşikler arayüzde yok, sunucudaki ayarda kalır.
-const WATCH_DEFAULTS = { enabled: true, act: true, ai: true };
+// Geçerli bekçi ayarı (açık / hamle düğmeleri); bütün gruplar için tektir. Eşikler arayüzde yok, sunucudaki ayarda kalır.
+const WATCH_DEFAULTS = { enabled: true, act: true };
 function watchCfg() {
   return { ...WATCH_DEFAULTS, ...((state.settings && state.settings.watch) || {}) };
 }
 function bekciModeText(cfg) {
-  return !cfg.enabled ? 'kapalı' : !cfg.act ? 'öneri modu: hamleleri uygulamaz, yalnızca bildirir' : `hamleleri kendisi yapar · karar: ${cfg.ai ? 'Haiku' : 'panel kuralları'}`;
+  return !cfg.enabled ? 'kapalı' : !cfg.act ? 'öneri modu: hamleleri uygulamaz, yalnızca bildirir' : 'hamleleri kendisi yapar · karar: panel kuralları';
 }
 
 const Bekci = {
@@ -87,14 +86,11 @@ const Bekci = {
     const now = Date.now();
     const log = d.log || [];
     const day = log.filter((x) => now - x.ts < 24 * 3600 * 1000);
-    const helper = day.filter((x) => x.helper);
-    const cost = helper.reduce((a, x) => a + (x.helper.costUSD || 0), 0);
-    const tok = helper.reduce((a, x) => a + Object.values(x.helper.tokens || {}).reduce((p, v) => p + v, 0), 0);
     const ops = d.ops || [];
     const cands = d.cands || [];
     const notes = (d.findings || []).filter((f) => !f.lead);
     const toLead = log.filter((x) => x.lead).slice(-20).reverse();
-    const history = log.filter((x) => x.key && (x.key.startsWith('op:') || x.key === 'helper')).slice(-100).reverse();
+    const history = log.filter((x) => x.key && x.key.startsWith('op:')).slice(-100).reverse();
     const who = (sid) => {
       const f = sessionById(sid);
       return f ? `<strong>${esc(f.s.roleLabel)}</strong> <span class="note">${esc(f.s.name)}</span>` : `<span class="note">${esc(sid)}</span>`;
@@ -109,13 +105,12 @@ const Bekci = {
               <h2>Bekçi</h2>
               <div class="note">Kota ve context düzenini yönetir: compact, hesap taşıma ve yenilemeyi kendisi yapar; şefe yalnızca proje kararı gerektiren durumları yazar. Buradaki düğmeler bütün grupların bekçisini değiştirir.</div>
             </div>
-            <div class="actions">${toggle('enabled', 'Açık')}${toggle('act', 'Hamleleri kendisi yapsın')}${toggle('ai', 'Kararı Haiku versin')}</div>
+            <div class="actions">${toggle('enabled', 'Açık')}${toggle('act', 'Hamleleri kendisi yapsın')}</div>
           </div>
           <div class="bk-stats">
             ${stat('Durum', cfg.enabled ? 'Açık' : 'Kapalı', esc(bekciModeText(cfg)))}
             ${stat('Süren işlem', ops.length, ops.length ? esc(ops.map((o) => OP_TEXT[o.kind]).join(', ')) : 'yok')}
             ${stat('Son 24 saatte yapılan', day.filter((x) => x.text.startsWith('tamamlandı:')).length, `${day.filter((x) => x.text.startsWith('olmadı:')).length} olmadı`)}
-            ${stat('Yardımcı model (24 sa)', `${helper.length} çağrı`, `${tok.toLocaleString('tr-TR')} token · ≈$${cost.toFixed(4)}`)}
             ${stat('Şefe yazılan (24 sa)', day.filter((x) => x.lead).length, 'yalnızca proje kararı gerektirenler')}
           </div>
 

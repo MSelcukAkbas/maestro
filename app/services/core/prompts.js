@@ -2,7 +2,7 @@
 //   roles/<id>/                         role.json (ayarlar), persona.md, gorevler.md, sinirlar.md, permissions.json
 //                                       (panelin zorladığı izinler); adı "_" ile başlayan klasör okunmaz
 //   shared/*.md                         üye sistem isteminin ortak bölümleri (ad sırasıyla birleşir)
-//   tools/<ad>/tool.json + *.md         panelin yardımcı model çağrılarının (bekçi, kurulum danışmanı, …) metni ve ayarı
+//   tools/<ad>/tool.json + *.md         panelin yardımcı model çağrılarının (kurulum danışmanı, …) metni ve ayarı
 //   messages/<ad>.md                    panelden üyelere giden bildirimler ("[Maestro · …]")
 // Dosyalar okunurken önbelleğe alınır; değişiklik zamanı / boyutu değişen dosya yeniden okunur, böylece elle yapılan
 // düzenleme yeniden başlatmadan bir sonraki kullanımda geçer. Panelden yapılan kayıt da aynı dosyalara yazılır.

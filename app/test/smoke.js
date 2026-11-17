@@ -111,12 +111,12 @@ const PORT = Number(process.env.TEST_PANEL_PORT) || 7799;
     if (norm((saved.settings || saved).roles) !== norm(s2.settings.roles)) fails.push('PUT /api/settings rol alanlarını korumadı');
     // Bekçi düğmesi yalnızca { watch: { anahtar } } gönderir: roller, hesaplar ve diğer bekçi ayarları değişmemeli.
     const w0 = (await hit('GET', '/api/watch')).settings;
-    await hit('PUT', '/api/settings', { watch: { ai: !w0.ai } });
+    await hit('PUT', '/api/settings', { watch: { act: !w0.act } });
     const s3 = await hit('GET', '/api/state');
     const w1 = (await hit('GET', '/api/watch')).settings;
     if (norm(s3.settings.roles) !== norm(s2.settings.roles) || s3.settings.accounts.length !== s2.settings.accounts.length) fails.push('kısmi PUT /api/settings rolleri ya da hesapları değiştirdi');
-    if (w1.ai === w0.ai || JSON.stringify({ ...w1, ai: w0.ai }) !== JSON.stringify(w0)) fails.push('kısmi bekçi kaydı diğer bekçi ayarlarını değiştirdi');
-    await hit('PUT', '/api/settings', { watch: { ai: w0.ai } });
+    if (w1.act === w0.act || JSON.stringify({ ...w1, act: w0.act }) !== JSON.stringify(w0)) fails.push('kısmi bekçi kaydı diğer bekçi ayarlarını değiştirdi');
+    await hit('PUT', '/api/settings', { watch: { act: w0.act } });
     // Depodaki skill rol ataması (test paneli prompts/ kopyasına yazar) ve global skill'i rolde kapatma.
     await hit('PUT', '/api/caps/role', { key: 'pskill:security-and-hardening', roleId: 'coder', on: true });
     await hit('PUT', '/api/caps/role', { key: 'pskill:security-and-hardening', roleId: 'coder', on: false });

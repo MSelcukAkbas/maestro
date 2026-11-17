@@ -1,4 +1,4 @@
-// Harcama defteri: panelin kendi yaptığı model çağrıları (bekçi yardımcısı, kurulum danışmanı, rol danışmanı,
+// Harcama defteri: panelin kendi yaptığı model çağrıları (kurulum danışmanı, rol danışmanı,
 // mesaj geliştirici). Oturum kaydı bırakmadıkları için kota ekranında başka yerde görünmezler. data/ledger.json, son 500 çağrı.
 const fs = require('fs');
 const { writeJsonAt } = require('./store');

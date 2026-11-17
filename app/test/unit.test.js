@@ -165,7 +165,7 @@ test('prompts/: her rolün ayarı ve talimatı var, depodaki skill\'ler var olan
   for (const id of ids) assert.ok(Object.values(map).some((rs) => rs.includes(id)), `${id} rolüne skill yok`);
   // Yardımcı model araçlarının dosyaları tam.
   // Yardımcı model araçlarının dosyaları tam: dört bölüm de dolu.
-  for (const t of ['bekci', 'kurulum-danismani']) {
+  for (const t of ['kurulum-danismani']) {
     for (const f of ['persona.md', 'gorevler.md', 'sinirlar.md', 'cikti.md']) assert.ok(prompts.tool(t).text(f).trim().length > 20, `${t}/${f}`);
     assert.match(prompts.tool(t).system(), /^## Persona\n[\s\S]+\n## Görevler\n[\s\S]+\n## Sınırlar\n[\s\S]+\n## Çıktı\n/, t);
   }

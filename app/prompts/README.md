@@ -119,7 +119,6 @@ metin bulunur. Sistem istemi bunların bu sırayla, kendi başlıklarının alt�
 
 | klasör | ne yapar | tool.json |
 |---|---|---|
-| `bekci` | Bekçinin hamle seçimi (compact / taşı / yenile / bekle) | `model`, `effort`, `timeoutSec` |
 | `kurulum-danismani` | Kurulum ekranındaki "optimize et" | `model`, `maxTurns`, `timeoutSec` |
 | `prompt-gelistirici` | Görev kartı penceresindeki "✨ Geliştir": kullanıcının yazdığı ham kartı düzeltir, kısa gerekçelerle gösterir (soru sormaz; çıktı `metin`, `degisti`, `gerekceler`; `kart.md` görevlere eklenir, çıktıya `baslik` girer) | `model`, `effort`, `timeoutSec`, `maxInput`, `maxReasons` |
 

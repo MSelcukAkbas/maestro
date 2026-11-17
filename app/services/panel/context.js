@@ -230,8 +230,10 @@ function meterTick() {
 
 
 // Geçerli bekçi ayarı: varsayılanlar üstüne settings.json'daki değerler. Bütün gruplar için tektir.
+// Eski kayıttaki `ai` (kaldırılan Haiku seçici) yok sayılır; sonraki kayıtta düşer.
 function watchCfg() {
-  return { ...WATCH_DEFAULTS, ...(settings.watch || {}) };
+  const { ai, ...w } = settings.watch || {};
+  return { ...WATCH_DEFAULTS, ...w };
 }
 
 // Üyenin konuşma dosyasındaki son mesajı (yoksa boş).

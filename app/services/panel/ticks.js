@@ -2,14 +2,10 @@
 // Zamanlayıcılar index.js'te kurulur; bu dosya yalnızca tik fonksiyonlarını verir.
 const store = require('../core/store');
 const { discovery } = require('../../agent');
-const { ctxLimits } = require('../watch/watch');
-const { asksUser } = require('../watch/ops');
-const helper = require('../watch/helper');
-const { pickAccount } = require('../core/accounts');
 const {
   settings, manager, timeline, meter, watch, presence, pending, ops,
   sharedConfigDir, findSession, sessionStatus, pushEvent, runningLead, pasteTo, lastQuota, trustsDir,
-  USER_TL, watchCfg, lastText, whenStopped,
+  USER_TL, watchCfg, whenStopped,
 } = require('./context');
 const { launchSession } = require('./launch');
 const { hasDelivery } = require('./delivery');
@@ -73,62 +69,21 @@ function sampleTimeline() {
 }
 
 // Bekçi: dakikada bir kuralları değerlendirir. Proje kararı gerektiren durumları şefe yapıştırır; panel ortamıyla ilgili
-// hamle adaylarını yardımcı modele (kapalıysa ya da yanıt geçersizse kural varsayılanına) seçtirip uygular.
-// Kota, son ölçümden (en çok 10 dk eski) okunur.
-const HOLD_WAIT = 10 * 60 * 1000;
+// hamle adaylarında kural varsayılanını uygular. Kota, son ölçümden (en çok 10 dk eski) okunur.
 const HOLD_SUGGEST = 30 * 60 * 1000;
-// Yardımcı model grup başına sorulur; bir grubun sorusu sürerken o grubun adayları bir sonraki dakikaya kalır.
-const helperBusy = new Set();
 
-// Yardımcı modelin göreceği bilgi: hesapların kalan kotası, adayların sayısal durumu ve son mesajlarının sonu (cevap
-// bekleyen üyeyi tanıması için).
-function helperContext(quota, members) {
-  const now = Date.now();
-  const left = (b) => (b ? Math.max(0, Math.round(100 - b.used)) : null);
-  const resetMin = (b) => (b && b.resetsAt ? Math.max(0, Math.round((Date.parse(b.resetsAt) - now) / 60000)) : null);
-  // Bu hızla sıfırlanmadan önce dolacaksa kaç dakikada; null: sıfırlanmaya yetiyor ya da tahmin yok.
-  const runoutMin = (b) => (b && b.forecast && b.forecast.beforeReset && b.forecast.eta ? Math.max(0, Math.round((b.forecast.eta - now) / 60000)) : null);
-  return {
-    accounts: ((quota && quota.rows) || []).map((r) => ({
-      hesap: r.accountId, durum: r.blocked ? 'dolu' : r.status,
-      bes_saat_kalan: left(r.five), bes_saat_sifirlanma_dk: resetMin(r.five), bes_saat_tukenme_dk: runoutMin(r.five),
-      hafta_kalan: left(r.week), hafta_sifirlanma_dk: resetMin(r.week), hafta_tukenme_dk: runoutMin(r.week),
-    })),
-    members: Object.fromEntries(members.map((m) => {
-      const i = m.info || {};
-      const lim = ctxLimits(m.session, m.info, settings, watchCfg());
-      const last = lastText(m.session.id);
-      return [m.session.id, {
-        rol: m.session.roleLabel, hesap: m.session.accountId, durum: m.status === 'busy' ? 'çalışıyor' : m.status === 'idle' ? 'boşta' : m.status,
-        baglam_token: i.context || 0, buyume_10dk: i.growthPer10m || 0, compact_sayisi: i.compacts || 0,
-        son_hareket_dk: i.lastActiveAt ? Math.round((now - i.lastActiveAt) / 60000) : null,
-        rol_esigi_token: lim ? lim.warn : null,
-        rol_ust_siniri_token: lim ? lim.high : null,
-        cache_sicak: !!i.cacheWarm,
-        cache_dusmesine_dk: i.cacheWarm && i.lastTurnAt ? Math.max(0, Math.round((i.lastTurnAt + i.cacheTtlMs - now) / 60000)) : 0,
-        cevap_bekliyor: asksUser(last),
-        son_mesaj_sonu: last.slice(-300),
-      }];
-    })),
-  };
-}
-
-function applyDecisions(results, cfg) {
-  for (const { cand, choice, by, why } of results) {
+function applyDecisions(cands, cfg) {
+  for (const cand of cands) {
     if (!ops.free(cand.sid)) continue;
-    const opt = cand.options.find((o) => o.id === choice);
-    const text = `${cand.name}: ${cand.why} → ${opt.text} (karar: ${by}${why ? `, ${why}` : ''})`;
+    const opt = cand.options.find((o) => o.id === cand.def);
+    const text = `${cand.name}: ${cand.why} → ${opt.text} (karar: kural)`;
     watch.note({ gid: cand.gid, key: `op:${cand.sid}`, level: 'normal', text: `karar: ${text}` });
-    if (opt.kind === 'wait') {
-      ops.hold(cand.sid, HOLD_WAIT);
-      continue;
-    }
     if (!cfg.act) {
       ops.hold(cand.sid, HOLD_SUGGEST);
       pushEvent(`Öneri: ${text}`.slice(0, 300), 'bekci', cand.gid);
       continue;
     }
-    if (ops.add({ sid: cand.sid, gid: cand.gid, kind: opt.kind, accountId: opt.accountId || null, then: opt.then || null, why: cand.why, by })) {
+    if (ops.add({ sid: cand.sid, gid: cand.gid, kind: opt.kind, accountId: opt.accountId || null, then: opt.then || null, why: cand.why, by: 'kural' })) {
       pushEvent(text.slice(0, 300), 'bekci', cand.gid);
     }
   }
@@ -160,33 +115,7 @@ function watchTick() {
     if (m.held) pushEvent(`${g ? g.name : m.gid} (şef şu an mesaj alamıyor): ${m.text}`.slice(0, 300), 'bekci', m.gid);
     else if (pasteTo(m.lead, m.text) && m.level === 'kritik') pushEvent(`Şefe yazıldı (${m.lead.name}): ${m.text.split('\n')[1] || ''}`.slice(0, 300), 'bekci', m.gid);
   }
-  for (const g of groups) {
-    const todo = cands.filter((c) => c.gid === g.id && ops.free(c.sid));
-    if (!todo.length) continue;
-    if (!cfg.ai) {
-      applyDecisions(helper.validate(todo, []), cfg);
-      continue;
-    }
-    if (helperBusy.has(g.id)) continue;
-    const account = pickAccount(settings.accounts, input.quota);
-    if (!account) {
-      applyDecisions(helper.validate(todo, []), cfg);
-      continue;
-    }
-    helperBusy.add(g.id);
-    const members = input.groups.find((x) => x.group.id === g.id).members;
-    helper.ask(account, todo, helperContext(input.quota, members))
-      .then((r) => {
-        watch.note({ gid: g.id, key: 'helper', level: 'normal', helper: { account: r.account, tokens: r.tokens, costUSD: r.costUSD }, text: `yardımcı model (${r.account}): ${todo.length} aday, ${r.tokens.in + r.tokens.cw + r.tokens.cr} girdi / ${r.tokens.out} çıktı token, ≈$${r.costUSD.toFixed(4)}` });
-        applyDecisions(helper.validate(todo, r.decisions), watchCfg());
-      })
-      .catch((err) => {
-        console.error('[panel] yardımcı model:', err.message);
-        watch.note({ gid: g.id, key: 'helper', level: 'yüksek', text: `yardımcı model yanıt vermedi, kural varsayılanı kullanıldı: ${err.message}` });
-        applyDecisions(helper.validate(todo, []), watchCfg());
-      })
-      .finally(() => { helperBusy.delete(g.id); });
-  }
+  applyDecisions(cands, cfg);
 }
 
 module.exports = { pendingTick, sampleTimeline, watchTick };
