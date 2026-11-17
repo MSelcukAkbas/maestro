@@ -15,7 +15,7 @@ const { DOC_TOOL, callDocTool } = require('../team/docs');
 const { TOOL_STATUS, LEAD_TOOLS, callTeamTool } = require('../team/team');
 const { DEVIR_TOOL } = require('../watch/ops');
 const {
-  PORT, settings, currentToken, hookState, manager, boards, notes, requests, meter, presence, ops,
+  PORT, settings, currentToken, hookState, manager, boards, notes, requests, presence, ops,
   HttpError, findSession, cachedQuota, shutdown, warmStats,
 } = require('./context');
 const { boardDelivery } = require('./delivery');
@@ -117,7 +117,7 @@ const server = http.createServer(async (req, res) => {
       const isLead = found.session.roleId === 'sef';
       const ctx = {
         group: found.group, sid: mcp[1], isLead, requests, roles: settings.roles, accounts: settings.accounts, models: MODELS, resolveMember,
-        memberRows: () => memberRows(found.group), quota: () => cachedQuota(), roleCaps, meterRate: (id, kind) => meter.rate(id, kind),
+        memberRows: () => memberRows(found.group), quota: () => cachedQuota(), roleCaps,
         capCatalog: () => capCatalogFor(found.group),
       };
       const reply = await handleMcp(boards, found.group, mcp[1], msg, {

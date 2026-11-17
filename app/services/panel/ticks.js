@@ -102,7 +102,7 @@ function watchTick() {
       members: memberSnapshot(g, live).map((m) => ({ session: m.session, status: m.status, info: m.info })),
     })),
     quota: lastQuota() && Date.now() - lastQuota().fetchedAt < 10 * 60 * 1000 ? lastQuota() : null,
-    meter, accounts: settings.accounts, settings, cfg,
+    accounts: settings.accounts, settings, cfg,
     leadStatus: (lead) => sessionStatus(lead, live).status,
     canHost: (accountId, group) => {
       const project = store.loadProjects().find((p) => p.id === group.projectId);

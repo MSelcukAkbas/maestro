@@ -42,17 +42,14 @@ const caps = new Caps(store.DATA_DIR);
 const notes = new Notes(store.DATA_DIR);
 const requests = new Requests(store.DATA_DIR);
 const timeline = new Timeline(store.DATA_DIR);
-const meter = new Meter(store.DATA_DIR, path.join(sharedConfigDir(), 'projects'));
+const meter = new Meter();
 const watch = new Watch(store.DATA_DIR);
 const presence = new Presence(store.DATA_DIR);
 const ledger = new Ledger(store.DATA_DIR);
 // Oturum açılırken istenen model / effort / kapalı skill'ler; oturum kaydındaki gerçekleşenle karşılaştırılır (launchDrift).
 const launched = new Map();
 const pending = new Pending(store.DATA_DIR);
-llm.onSpend((e) => {
-  ledger.add(e);
-  meter.addSpend(e.account, e.tok);
-});
+llm.onSpend((e) => ledger.add(e));
 caps.projectDirs = () => store.loadProjects().map((p) => p.path);
 try { caps.learnFromTranscripts(path.join(sharedConfigDir(), 'projects')); } catch (err) { console.error('[panel] skill kataloğu:', err.message); }
 manager.onInput((sess) => presence.touch(`terminal: ${sess.name}`));
@@ -179,7 +176,6 @@ function cachedQuota(force) {
     quotaInflight = allQuota(settings.accounts)
       .then((q) => {
         quotaMemo = q;
-        try { meterTick(); meter.onQuota(q); } catch (err) { console.error('[panel] ölçüm:', err.message); }
         return q;
       })
       .finally(() => { quotaInflight = null; });

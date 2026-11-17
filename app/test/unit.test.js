@@ -213,7 +213,7 @@ test('meter: skill listesi yakalanır, mesajdan sonraki ilk tur bulunur', () => 
     { type: 'assistant', timestamp: new Date(5000).toISOString(), message: { id: 'm1', model: 'claude-haiku-5-5', usage: { input_tokens: 1, output_tokens: 1 } } },
   ];
   fs.writeFileSync(f, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-  const m = new Meter(dir, dir);
+  const m = new Meter();
   m.tick([{ id: 's', name: 's', accountId: 'a', file: f }], 6000);
   assert.strictEqual(m.takeSkillListings().length, 1);
   assert.strictEqual(m.takeSkillListings().length, 0);
@@ -230,24 +230,19 @@ test('meter: uzun sessizlikten sonraki otomatik compact boşta compact sayılır
   const compact = (t, trigger) => ({ type: 'system', subtype: 'compact_boundary', timestamp: new Date(t).toISOString(), compactMetadata: { trigger, preTokens: 300000, postTokens: 20000 } });
   const lines = [turn(0, 'a'), compact(60000, 'manual'), turn(120000, 'b'), compact(120000 + 50 * 60000, 'auto'), turn(120000 + 51 * 60000, 'c'), compact(120000 + 52 * 60000, 'auto')];
   fs.writeFileSync(f, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
-  const m = new Meter(dir, dir);
+  const m = new Meter();
   m.tick([{ id: 's', name: 's', accountId: 'a', file: f }], 200 * 60000);
   const info = m.sessionInfo('s', 200 * 60000);
   assert.strictEqual(info.compacts, 2);
   assert.strictEqual(info.idleCompacts, 1);
 });
 
-test('llm + defter: modelUsage aile token\'ına çevrilir, meter hesabına eklenir', () => {
+test('llm + defter: modelUsage aile token\'ına çevrilir, deftere yazılır', () => {
   const llm = require('../services/core/llm');
   const tok = llm.usageTok({ modelUsage: { 'claude-haiku-5-5': { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 }, 'claude-sonnet-5-5': { inputTokens: 5 } } });
   assert.deepStrictEqual(tok, { haiku: { in: 1, out: 2, cw: 4, cr: 3 }, sonnet: { in: 5, out: 0, cw: 0, cr: 0 } });
   const args = llm.argsOf({ model: 'haiku', effort: 'low', system: 'S', tools: '', excludeDynamic: true });
   assert.deepStrictEqual(args.slice(0, 7), ['-p', '--model', 'haiku', '--effort', 'low', '--tools', '']);
-  const { Meter } = require('../services/watch/meter');
-  const m = new Meter(tmp('meter2'), tmp('proj2'));
-  m.addSpend('a', tok);
-  m.addSpend('a', tok);
-  assert.strictEqual(m.acc.get('a').haiku.out, 4);
   const { Ledger } = require('../services/core/ledger');
   const lg = new Ledger(tmp('ledger'));
   lg.add({ kind: 'bekçi yardımcısı', account: 'a', model: 'haiku', ok: true, costUSD: 0.01, tok });

@@ -57,7 +57,7 @@ Görev panosu kartları, grup notları ve ekip istek sonuçları dosyada "iletil
 
 ### Ölçüm ve bekçi (meter → watch → ops)
 - `transcript.js` jsonl'i kaldığı yerden okur, her satırı bir kez ayrıştırıp hem `meter` hem `usage`'a verir.
-- `meter.js`: kota/token oranı (kota uç noktası tam sayı yüzde verdiği için "temiz" aralıklardan), compact/taşıma maliyeti, bağlam büyüme hızı, hata serileri, `sessionInfo` (gerçekleşen `fam`, `effort`, `cacheWarm`, skill listesi). `quota.js` belgelenmemiş `api/oauth/usage` uç noktası.
+- `meter.js`: bağlam, compact sayısı, bağlam büyüme hızı, hata serileri, `sessionInfo` (gerçekleşen `fam`, `effort`, `cacheWarm`, skill listesi). Kota/token oranı öğrenilmez, maliyet kaydı tutulmaz (kullanıcı kararı: kota takibi hesap başına kalan yüzde, `quota.js` 5 saat / 7 gün; belgelenmemiş `api/oauth/usage` uç noktası); eski `data/meter.json` okunmaz.
 - `watch.js` (dakikada bir): kurallarla aday hamle çıkarır ve kural varsayılanını seçer (yardımcı model sorulmaz; eski `settings.watch.ai` yok sayılır); `ops.js` (3 sn'de bir) uygular: compact, hesap taşıma, yenileme (devir notu → aynı ad/rol sıfır bağlam). Bekçi ayarı tek ve geneldir (`settings.watch`, `context.js` `watchCfg()`); arayüzde yalnızca Bekçi görünümündeki açık / hamle düğmeleri var, eşikler (kota, bağlam, takılma) ile model bağlam pencereleri ve port arayüzden ayarlanmaz, `settings.json`'dan elle düzenlenir; rol bağlam eşikleri (`prompts/roles/<id>/role.json` `ctxWarn`/`ctxHigh`; sef, coder, review, arastirma'da dolu, boşsa genel ayar) eşikleri ezer.
 - **Tasarım kuralı (kullanıcı kararı):** bekçi proje değil panel ortamıyla ilgilenir. Mekanik işler şefe sorulmadan yapılır; şefe yalnızca proje kararı gerektiren durumlar (hiçbir hesapta kota yok, takılma, hata serisi) yazılır, yapılanlar ek tur açmadan bilgi notu olarak geçer. Gerekçe: şefe giden her mesaj en büyük bağlamı yeniden okutur.
 - Güven onayı olmayan hesaba (`trustsDir`) taşıma yapılmaz. Ayrı otomatik hesap değiştirme (autoRotate) kaldırıldı; hesap taşımayı bekçi yapar (bekçi sayfasına "otomatik yapsın mı" düğmesi sonra eklenecek).
@@ -75,20 +75,20 @@ Görev panosu kartları, grup notları ve ekip istek sonuçları dosyada "iletil
 - Yardımcı model araçları metni ve ayarı her çağrıda `prompts.tool(ad)` ile okur; kodda istem metni ya da model/tur/süre sabiti tutulmaz. Yanıt biçimini değiştiren istem düzenlemesi ayrıştıran kodla birlikte yapılır.
 
 ### Kalıcı veri (`data/`, gitignore)
-`settings.json` (hesaplar, eşikler; roller burada değil — eski kayıttaki `roles` yok sayılır, `saveSettings` yazmaz), `projects.json`, `groups.json`, `boards/`, `notes/`, `timeline/`, `requests.json`, `pending.json`, `events.json`, `ledger.json`, `meter.json`, `presence.json`, `caps.json`, `prompts/`, `session-settings/`, `mcp/`. Yazımlar geçici dosya + rename ile atomik (`store.writeJson` / `store.writeJsonAt`; yeni yazım bunlara oturur).
+`settings.json` (hesaplar, eşikler; roller burada değil — eski kayıttaki `roles` yok sayılır, `saveSettings` yazmaz), `projects.json`, `groups.json`, `boards/`, `notes/`, `timeline/`, `requests.json`, `pending.json`, `events.json`, `ledger.json`, `presence.json`, `caps.json`, `prompts/`, `session-settings/`, `mcp/`. Yazımlar geçici dosya + rename ile atomik (`store.writeJson` / `store.writeJsonAt`; yeni yazım bunlara oturur).
 
 ## Ortak altyapı (yeni kod buna oturur)
 
 Tekrarlanan kod ve dağınık kayıt ölçüm hatası ürettiği için parçalar ortak temele taşındı. Yeni iş yazarken:
 
-- **Yardımcı model çağrısı yalnızca `llm.run`** (`services/core/llm.js`). `claude -p`'yi doğrudan spawn etme. llm.js: hesabın config klasörü, `CLAUDE*/ANTHROPIC*` temizlenmiş ortam, `--setting-sources ""`, `--no-session-persistence`, `--strict-mcp-config`, JSON çıktı. Bu çağrılar oturum kaydı bırakmaz; harcama `onSpend` → `ledger.js` (data/ledger.json, son 500) ve `meter.addSpend` ile ölçüme eklenir. Atlanırsa kota artışı token'sız görünür ve oran şişer. Model hatası (`is_error`) fırlatmaz, `ok:false` döner.
+- **Yardımcı model çağrısı yalnızca `llm.run`** (`services/core/llm.js`). `claude -p`'yi doğrudan spawn etme. llm.js: hesabın config klasörü, `CLAUDE*/ANTHROPIC*` temizlenmiş ortam, `--setting-sources ""`, `--no-session-persistence`, `--strict-mcp-config`, JSON çıktı. Bu çağrılar oturum kaydı bırakmaz; harcama `onSpend` → `ledger.js` (data/ledger.json, son 500) ile kaydedilir. Model hatası (`is_error`) fırlatmaz, `ok:false` döner.
 - **Seçenek listeleri yalnızca `services/core/options.js`** (`MODELS`, `MODEL_TEXT`, `EFFORTS`, `PERMISSION_MODES`; yardımcı model önerisi listeleri `SUGGEST_*`). Yeni değer orada eklenir; varsayılanlar sahibinde kalır (`WATCH_DEFAULTS` watch.js'te; rol varsayılanları `role.json`'da).
 - **HTTP hataları tek `HttpError(status, mesaj)`** (`core/errors.js`); modül başına ayrı hata sınıfı açma. **Kalan kota ve hesap seçimi `core/accounts.js`** (`quotaLeft`, `pickAccount`), kısaltma/tarih yardımcıları `core/text.js` (`clean`, `short`, `fmt`).
 - **Konuşma kaydı yalnızca `transcript.js`** üzerinden okunur. Üye görüntüsü `memberSnapshot` bekçi ve `ekip_durumu` için ortaktır.
 - **Çalışan üyenin ayar değişikliği `pending.js` kuyruğuna** gider (kullanıcı menüsü, şef `uye_ayar_degistir` / `uye_yetenek_degistir`). `ready()`: üye boşta olmalı; model değişiminde ayrıca önbellek soğuk olmalı (effort 5.5 modellerde önbelleği korur). Uygulama = durdur + resume + yeni `--model/--effort`. "Şimdi uygula" `now:true`.
 - **Açılış doğrulaması `driftOf`**: istenen model/effort/kapalı skill, jsonl'de gerçekleşenle karşılaştırılır → arayüzde "ayar uyuşmuyor" rozeti. "Uygulandı" demek için bu kanıt kullanılır.
 - **Olaylar kalıcı** (`pushEvent` → events.json); bildirim kutusu buradan beslenir.
-- Maliyet hesabı yalnızca `watch.js`'te (`costs`, `renewCost`).
+- Maliyet hesabı yalnızca `watch.js`'te (`costs`, `renewCost`): `meter.js` `RATIOS` sabitleri ve `PRICE_IN` ile birim (≈ API eşdeğeri $) cinsinden; kota yüzdesine çevrilmez.
 
 ## Değişmez kurallar ve kullanıcı kararları
 

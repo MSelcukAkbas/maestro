@@ -236,8 +236,7 @@ function findAccount(accounts, v) {
 }
 
 // ctx: group, sid, isLead, requests, roles, accounts, models, resolveMember, memberRows(), quota() (önbellekli), roleCaps(roleId),
-// capCatalog() -> [{ key, name, kind }] (panelin yetenek listesi),
-// meterRate(hesap, 'five'|'week') (öğrenilen kota oranı)
+// capCatalog() -> [{ key, name, kind }] (panelin yetenek listesi)
 async function callTeamTool(ctx, name, args) {
   const a = args || {};
   const { group, sid } = ctx;
@@ -266,14 +265,9 @@ async function callTeamTool(ctx, name, args) {
         const b = (label, x) => (x ? `${label} %${Math.max(0, Math.round(100 - x.used))} kaldı${x.resetsAt ? ` (sıfırlanma ${fmt(Date.parse(x.resetsAt))})` : ''}` : null);
         const parts = row.status !== 'canlı' ? [row.status] : [b('5 saat', row.five), b('7 gün', row.week)].filter(Boolean);
         if (row.blocked) parts.unshift(`DOLU${row.blockedUntil ? `, ${fmt(Date.parse(row.blockedUntil))}'de açılır` : ''}`);
-        const rates = ctx.meterRate ? [['5 saat', 'five'], ['7 gün', 'week']].map(([label, kind]) => {
-          const x = ctx.meterRate(row.accountId, kind);
-          return x.perUnit ? `${label} %${x.perUnit.toFixed(2)}/birim (güven ${x.conf})` : null;
-        }).filter(Boolean) : [];
-        lines.push(`- ${row.name} (${row.accountId}): ${parts.join(' · ') || 'bilgi yok'}${users.length ? ` · bu hesapta: ${users.join(', ')}` : ''}${rates.length ? ` · ölçülen oran: ${rates.join(', ')}` : ''}`);
+        lines.push(`- ${row.name} (${row.accountId}): ${parts.join(' · ') || 'bilgi yok'}${users.length ? ` · bu hesapta: ${users.join(', ')}` : ''}`);
       }
     }
-    if (lines.some((l) => l.includes('/birim'))) lines.push('(Ölçülen oran: 1 birimlik harcamanın (≈ API eşdeğeri $1) kotadan götürdüğü yüzde; panelin kendi ölçümüdür.)');
     const open = ctx.requests.pending(group.id);
     if (open.length) lines.push('', `Onay bekleyen istekler: ${open.map((x) => `#${x.id} ${KIND_TEXT[x.kind]}`).join(', ')}`);
     return lines.join('\n');

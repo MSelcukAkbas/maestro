@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
 const { writeJsonAt } = require('../core/store');
-const { PRICE_IN } = require('./meter');
+const { PRICE_IN, RATIOS } = require('./meter');
 const { quotaLeft } = require('../core/accounts');
 
 const DEFAULTS = { enabled: true, act: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
@@ -41,7 +41,7 @@ function ctxLimits(session, info, settings, cfg) {
   return { warn, high: Math.max(high, warn) };
 }
 // Yenilemede devir notunun yaklaşık boyu. Yeni oturumun sabit kısmı (sistem istemi, tool'lar, panel istemi) compact
-// sonrası kalan sabit kısımla aynı kabul edilir (meter.ratios().base).
+// sonrası kalan sabit kısımla aynı kabul edilir (RATIOS.base).
 const NOTE_TOK = 3000;
 
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -51,6 +51,8 @@ const when = (ts, now) => (ts - now > 20 * 3600 * 1000
   : hhmm(ts));
 // Pencere bu hızla sıfırlanmadan önce dolacaksa true.
 const draining = (row) => [row.five, row.week].some((b) => b && b.forecast && b.forecast.beforeReset);
+// Tahmini maliyet (birim ≈ API eşdeğeri $, meter.units).
+const cost = (u) => `≈${u.toFixed(2)} birim`;
 const k = (n) => `${Math.round(n / 1000)}k`;
 const mins = (ms) => (ms < 90 * 60 * 1000 ? `${Math.max(1, Math.round(ms / 60000))} dk` : `${(ms / 3600000).toFixed(1)} sa`);
 
@@ -75,42 +77,33 @@ class Watch {
     writeJsonAt(this.file, { log: this.log });
   }
 
-  // Birimi tahmini kota yüzdesine çevirip kısa metin yapar.
-  costText(meter, accountId, u) {
-    const est = meter.estimate(accountId, u);
-    const kind = est.five ? 'five' : est.week ? 'week' : null;
-    if (!kind) return `≈${u.toFixed(2)} birim`;
-    const label = kind === 'five' ? '5 saatlik' : 'haftalık';
-    return `≈%${est[kind].pct} ${label}${est[kind].conf === 'düşük' ? ' (düşük güven)' : ''}`;
-  }
-
   // Tahmini maliyetler (birim). compact eski hesaba, taşıma yeni hesaba yazılır; perTurn: compact sonrası her turun
   // önbellekten daha az okuması sayesinde kazancı.
-  costs(meter, ctx, fam) {
-    const r = meter.ratios();
+  costs(ctx, fam) {
+    const r = RATIOS;
     const p = (PRICE_IN[fam] || PRICE_IN.opus) / 1e6;
     const rewrite = (n, share) => n * p * (share * 1.25 + (1 - share) * 0.1);
-    const after = Math.min(ctx, r.base.v + ctx * r.compactKeep.v);
-    const compact = ctx * p * 0.1 + ctx * r.summaryShare.v * p * 5 + rewrite(after, r.cwShare.v);
+    const after = Math.min(ctx, r.base + ctx * r.compactKeep);
+    const compact = ctx * p * 0.1 + ctx * r.summaryShare * p * 5 + rewrite(after, r.cwShare);
     return {
-      move: rewrite(ctx, r.moveShare.v),
+      move: rewrite(ctx, r.moveShare),
       compact,
       // Soğuk önbellekte bağlam önbellekten okunmaz, baştan yazılır.
       compactCold: compact + ctx * p * (1.25 - 0.1),
-      moveAfterCompact: rewrite(after, r.moveShare.v),
+      moveAfterCompact: rewrite(after, r.moveShare),
       after,
       perTurn: (ctx - after) * p * 0.1,
     };
   }
 
   // Yenileme: eski oturum devir notunu sıcak önbellekten okuyarak yazar, yeni oturum sabit kısım + notla başlar.
-  renewCost(meter, ctx, fam) {
+  renewCost(ctx, fam) {
     const p = (PRICE_IN[fam] || PRICE_IN.opus) / 1e6;
-    const after = meter.ratios().base.v + NOTE_TOK;
+    const after = RATIOS.base + NOTE_TOK;
     return { cost: ctx * p * 0.1 + NOTE_TOK * p * 5 + after * p * 1.25, after };
   }
 
-  // input: { groups: [{ group, lead, members: [{ session, status, info }] }], quota, meter, accounts, settings, cfg }
+  // input: { groups: [{ group, lead, members: [{ session, status, info }] }], quota, accounts, settings, cfg }
   // Dönüş: grup -> { findings: [{ key, level, text, lead }], cands: [{ sid, gid, name, why, options, def }] }.
   // lead: true olan bulgu proje kararı gerektirir ve şefe gider; diğerleri yalnızca kayda geçer. cands: panelin
   // kendisinin yapabileceği hamle seçenekleri (compact, taşıma, yenileme, bekle) ve kural varsayılanı.
@@ -139,9 +132,8 @@ class Watch {
       const options = (m, target) => {
         const ctx = (m.info && m.info.context) || 0;
         const fam = m.info && m.info.fam;
-        const acc = m.session.accountId;
-        const c = this.costs(input.meter, ctx, fam);
-        const rn = this.renewCost(input.meter, ctx, fam);
+        const c = this.costs(ctx, fam);
+        const rn = this.renewCost(ctx, fam);
         const lim = ctxLimits(m.session, m.info, input.settings, cfg);
         const list = [];
         const gainful = c.after < ctx * 0.8;
@@ -153,12 +145,12 @@ class Watch {
           const to = target.accountId;
           list.push({ id: 'tasi', kind: 'move', accountId: to, text: cold
             ? `${accName(to)} hesabına taşı (cache zaten soğuk, son tur ${mins(now - m.info.lastTurnAt)} önce: taşımanın ek maliyeti yok, bağlam ${k(ctx)} olduğu gibi kalır)`
-            : `${accName(to)} hesabına taşı (yeni hesapta ${this.costText(input.meter, to, c.move)}, bağlam ${k(ctx)} olduğu gibi kalır)` });
-          if (ctx >= lim.warn && gainful) list.push({ id: 'compact_tasi', kind: 'compact', then: { accountId: to }, text: `önce compact (bu hesapta ${this.costText(input.meter, acc, c.compact)}, bağlam ~${k(c.after)}'e iner), sonra ${accName(to)} hesabına taşı (${this.costText(input.meter, to, c.moveAfterCompact)})${later}` });
-          if (ctx >= lim.warn && renewGain) list.push({ id: 'yenile_tasi', kind: 'renew', accountId: to, text: `devir notu yazdırıp ${accName(to)} hesabında sıfır bağlamla aç (${this.costText(input.meter, to, rn.cost)}, bağlam ~${k(rn.after)}; ayrıntı kaybı riski)${later}` });
+            : `${accName(to)} hesabına taşı (yeni hesapta ${cost(c.move)}, bağlam ${k(ctx)} olduğu gibi kalır)` });
+          if (ctx >= lim.warn && gainful) list.push({ id: 'compact_tasi', kind: 'compact', then: { accountId: to }, text: `önce compact (bu hesapta ${cost(c.compact)}, bağlam ~${k(c.after)}'e iner), sonra ${accName(to)} hesabına taşı (${cost(c.moveAfterCompact)})${later}` });
+          if (ctx >= lim.warn && renewGain) list.push({ id: 'yenile_tasi', kind: 'renew', accountId: to, text: `devir notu yazdırıp ${accName(to)} hesabında sıfır bağlamla aç (${cost(rn.cost)}, bağlam ~${k(rn.after)}; ayrıntı kaybı riski)${later}` });
         } else {
-          if (gainful) list.push({ id: 'compact', kind: 'compact', text: `compact (${this.costText(input.meter, acc, c.compact)}, bağlam ~${k(c.after)}'e iner, sonraki her tur ${this.costText(input.meter, acc, c.perTurn)} ucuzlar)${later}` });
-          if (renewGain) list.push({ id: 'yenile', kind: 'renew', text: `devir notu yazdırıp aynı hesapta sıfır bağlamla aç (${this.costText(input.meter, acc, rn.cost)}, bağlam ~${k(rn.after)}; ayrıntı kaybı riski)${later}` });
+          if (gainful) list.push({ id: 'compact', kind: 'compact', text: `compact (${cost(c.compact)}, bağlam ~${k(c.after)}'e iner, sonraki her tur ${cost(c.perTurn)} ucuzlar)${later}` });
+          if (renewGain) list.push({ id: 'yenile', kind: 'renew', text: `devir notu yazdırıp aynı hesapta sıfır bağlamla aç (${cost(rn.cost)}, bağlam ~${k(rn.after)}; ayrıntı kaybı riski)${later}` });
         }
         list.push({ id: 'bekle', kind: 'wait', text: 'şimdilik bir şey yapma' });
         return list;

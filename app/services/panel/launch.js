@@ -15,7 +15,7 @@ const ctx = require('./context');
 
 const {
   ROOT, PORT, settings, hookState, manager, boards, caps, notes, requests, meter, launched, pending,
-  HttpError, isAllowedDir, sharedConfigDir, hhmm, cleanText, findSession, meterTick, whenStopped,
+  HttpError, isAllowedDir, sharedConfigDir, hhmm, cleanText, findSession, whenStopped,
 } = ctx;
 
 function switchAccount(sessionId, accountId) {
@@ -27,11 +27,6 @@ function switchAccount(sessionId, accountId) {
   const { group, session } = found;
   if (session.accountId === account.id) return { ok: true, unchanged: true };
   const wasRunning = manager.has(session.id);
-  // Önceki harcama eski hesaba yazılsın, ardından taşımanın maliyeti yeni hesapta ölçülsün.
-  try {
-    meterTick();
-    meter.noteSwitch(session, discovery.transcriptPath(sharedConfigDir(), session.id), session.accountId, account.id);
-  } catch (err) { console.error('[panel] ölçüm:', err.message); }
   session.accountId = account.id;
   store.saveGroups(groups);
   if (wasRunning) {
