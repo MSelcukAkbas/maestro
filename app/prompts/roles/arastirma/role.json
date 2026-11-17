@@ -4,8 +4,8 @@
   "order": 9,
   "model": "haiku",
   "effort": "low",
-  "ctxWarn": null,
-  "ctxHigh": null,
+  "ctxWarn": 150000,
+  "ctxHigh": 300000,
   "sessiz": true,
   "skills": [
     "source-driven-development"

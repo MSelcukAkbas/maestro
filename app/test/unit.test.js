@@ -266,7 +266,7 @@ test('bekçi: cevap bekleyen üyeye hamle yapılmaz, kullanıcı zorlarsa yapıl
 test('bekçi: bağlam eşikleri rol profili ve pencereyle sınırlanır', () => {
   const { ctxLimits } = require('../services/watch/watch');
   const cfg = { ctxWarn: 250000, ctxHigh: 500000 };
-  const settings = { roles: [{ id: 'coder' }], contextWindows: { haiku: 200000, sonnet: 1000000 } };
+  const settings = { roles: [{ id: 'coder', ctxWarn: 250000, ctxHigh: 500000 }], contextWindows: { haiku: 200000, sonnet: 1000000 } };
   assert.deepStrictEqual(ctxLimits({ roleId: 'coder' }, { fam: 'sonnet' }, settings, cfg), { warn: 250000, high: 500000 });
   assert.deepStrictEqual(ctxLimits({ roleId: 'coder' }, { fam: 'haiku' }, settings, cfg), { warn: 100000, high: 150000 });
   settings.roles[0].ctxWarn = 300000;

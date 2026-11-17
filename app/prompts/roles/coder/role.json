@@ -4,8 +4,8 @@
   "order": 2,
   "model": "sonnet",
   "effort": "medium",
-  "ctxWarn": null,
-  "ctxHigh": null,
+  "ctxWarn": 250000,
+  "ctxHigh": 500000,
   "sessiz": true,
   "skills": [
     "incremental-implementation"

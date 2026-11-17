@@ -4,8 +4,8 @@
   "order": 1,
   "model": "opus",
   "effort": "low",
-  "ctxWarn": null,
-  "ctxHigh": null,
+  "ctxWarn": 500000,
+  "ctxHigh": 700000,
   "sessiz": false,
   "skills": [
     "planning-and-task-breakdown",

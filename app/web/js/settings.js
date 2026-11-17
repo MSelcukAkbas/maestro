@@ -15,8 +15,6 @@ const FORM_TABS = ['hesaplar', 'roller', 'genel'];
 // Salt okunur rolde kapatılan araçlar (services/core/prompts.js READ_ONLY_TOOLS ile aynı).
 const READ_ONLY_TOOLS = ['Edit', 'Write', 'NotebookEdit'];
 
-// Rollerin varsayılan bağlam profili (services/watch.js ROLE_CTX ile aynı): [eşik, üst sınır].
-const ROLE_CTX_DEFAULTS = { sef: [500000, 700000], coder: [250000, 500000], review: [200000, 400000], arastirma: [150000, 300000] };
 // Sunucudaki bekçi varsayılanlarıyla aynı (services/watch.js); ayar hiç kaydedilmediyse bunlar gösterilir.
 const WATCH_DEFAULTS = { enabled: true, act: true, ai: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
 
@@ -546,7 +544,6 @@ const SettingsView = {
   // Tek rolün sayfası: rolün bütün ayarları (role.json, permissions.json, üç metin) ve yetenekleri.
   rolePage(r, i) {
     const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
-    const ctx = ROLE_CTX_DEFAULTS[r.id];
     return `
         <div class="role-page-top">
           <button class="btn small ghost" data-act="role-back">← Roller</button>
@@ -608,8 +605,8 @@ const SettingsView = {
         <section class="section">
           <div class="section-head"><h2>Bağlam</h2><span class="count">bekçinin bu roldeki eşikleri</span></div>
           <div class="card set-card cols2">
-            <div class="field"><label for="rcw-${i}">Bağlam eşiği (token)</label><input id="rcw-${i}" type="number" step="10000" data-f="roles.${i}.ctxWarn" value="${esc(r.ctxWarn || '')}" placeholder="${esc(ctx ? ctx[0] : 'genel ayar')}"></div>
-            <div class="field"><label for="rch-${i}">Bağlam üst sınırı (token)</label><input id="rch-${i}" type="number" step="10000" data-f="roles.${i}.ctxHigh" value="${esc(r.ctxHigh || '')}" placeholder="${esc(ctx ? ctx[1] : 'genel ayar')}"></div>
+            <div class="field"><label for="rcw-${i}">Bağlam eşiği (token)</label><input id="rcw-${i}" type="number" step="10000" data-f="roles.${i}.ctxWarn" value="${esc(r.ctxWarn || '')}" placeholder="genel ayar"></div>
+            <div class="field"><label for="rch-${i}">Bağlam üst sınırı (token)</label><input id="rch-${i}" type="number" step="10000" data-f="roles.${i}.ctxHigh" value="${esc(r.ctxHigh || '')}" placeholder="genel ayar"></div>
             <p class="note" style="grid-column: 1 / -1">Eşiği geçen üye işi bitip 3 dakika boş kalınca, üst sınırı geçen ilk uygun anda bekçiden hamle alır; iki compact'tan sonraki hamle devir notuyla yenilemedir. Boş bırakılırsa rolün varsayılanı (yer tutucudaki değer) ya da genel ayar kullanılır.</p>
           </div>
         </section>
@@ -819,7 +816,7 @@ const SettingsView = {
             <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.enabled" ${wv('enabled') ? 'checked' : ''}>Bekçi açık</label>
             <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.act" ${wv('act') ? 'checked' : ''}>Hamleleri kendisi yapsın (compact, hesap taşıma, yenileme); kapalıyken yalnızca öneri bildirimi çıkar</label>
             <label class="check" style="grid-column: 1 / -1; align-self: flex-start"><input type="checkbox" data-f="watch.ai" ${wv('ai') ? 'checked' : ''}>Kararı yardımcı model (Haiku) versin; kapalıyken panelin kuralları seçer</label>
-            ${[['quotaHalf', 'Kota yarılama uyarısı (% kullanıldı)'], ['quotaLow', 'Kritik kota (% kaldı)'], ['ctxWarn', 'Bağlam eşiği, profili olmayan roller (token)'], ['ctxHigh', 'Bağlam üst sınırı, profili olmayan roller (token)'], ['errStreak', 'Art arda hatalı tool'], ['stuckMin', 'Takılma süresi (dk)']]
+            ${[['quotaHalf', 'Kota yarılama uyarısı (% kullanıldı)'], ['quotaLow', 'Kritik kota (% kaldı)'], ['ctxWarn', 'Bağlam eşiği, eşiği olmayan roller (token)'], ['ctxHigh', 'Bağlam üst sınırı, eşiği olmayan roller (token)'], ['errStreak', 'Art arda hatalı tool'], ['stuckMin', 'Takılma süresi (dk)']]
   .map(([k, label]) => `<div class="field"><label for="w-${k}">${label}</label><input id="w-${k}" type="number" data-f="watch.${k}" value="${esc(wv(k))}"></div>`).join('')}
             <p class="note" style="grid-column: 1 / -1">Bekçi dakikada bir kota, bağlam ve takılma sinyallerine bakar. Kotası azalan üyeyi başka hesaba taşır, bağlamı büyüyeni compact eder ya da devir notu yazdırıp aynı adla sıfır bağlamla yeniden açar; bunları üye boştayken ya da işini bitirirken yapar, şefe yalnızca bilgi notu düşer. Seçimi, panelin ölçtüğü maliyetlere bakarak yardımcı model verir: CLAUDE.md, proje ve tool görmeden, en çok kotası kalan hesapta tek seferlik kısa bir çağrı (~1k token). Şefe yalnızca proje kararı gerektiren durumlar yazılır: hiçbir hesapta kota kalmaması, art arda hata, takılma.</p>
           </div>

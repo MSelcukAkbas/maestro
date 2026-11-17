@@ -4,8 +4,8 @@
   "order": 6,
   "model": "sonnet",
   "effort": "high",
-  "ctxWarn": null,
-  "ctxHigh": null,
+  "ctxWarn": 200000,
+  "ctxHigh": 400000,
   "sessiz": true,
   "skills": [
     "code-review-and-quality"

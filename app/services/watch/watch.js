@@ -22,27 +22,18 @@ const RUNOUT_MAX_LEFT = 50;
 // Kullanılmayan kota sıfırlanmada yanar: hesap ancak gerçekten tükenmek üzereyken terk edilir. Kalan bu kadar ya da
 // azsa tahmine bakmadan taşınır; üstündeyse yalnızca tahmin sıfırlanmadan önce SOON içinde dolacağını söylüyorsa.
 const MOVE_FLOOR = 5;
-// Rolün bağlam profili: warn (iş bitip üye boşta kalınca hamle yapılan eşik) ve high (üst sınır; ilk uygun anda hamle).
-// Değerler toplam bağlamdır (yeni oturum ~60k sabit kısımla başlar). Şef proje akışını taşıdığı için yüksek; işi alıp
-// bitiren roller daha düşük. Ayarlar → Roller'de rol başına değiştirilir; profili olmayan rol genel ayarı kullanır.
-const ROLE_CTX = {
-  sef: { warn: 500000, high: 700000 },
-  coder: { warn: 250000, high: 500000 },
-  review: { warn: 200000, high: 400000 },
-  arastirma: { warn: 150000, high: 300000 },
-};
 // warn eşiğini geçen üye ancak bu süredir hareketsizse (işi bitmiş) hamle alır.
 const IDLE_FOR = 3 * 60 * 1000;
 // Bu kadar compact'tan sonraki hamle devir notuyla yenilemedir.
 const COMPACTS_BEFORE_RENEW = 2;
 
-// Üyenin bağlam eşikleri: rolün kendi ayarı, yoksa rolün varsayılan profili, yoksa genel ayar. Küçük pencereli modelde
+// Üyenin bağlam eşikleri: rolün kendi ayarı (role.json ctxWarn/ctxHigh: warn = iş bitip üye boşta kalınca hamle yapılan eşik,
+// high = üst sınır, ilk uygun anda hamle; toplam bağlam, yeni oturum ~60k sabit kısımla başlar), yoksa genel ayar. Küçük pencereli modelde
 // (ör. 200k) eşikler pencerenin %50 ve %75'iyle sınırlanır; yoksa modelin kendi otomatik compact'i önce devreye girer.
 function ctxLimits(session, info, settings, cfg) {
   const role = ((settings && settings.roles) || []).find((r) => r.id === session.roleId) || {};
-  const def = ROLE_CTX[session.roleId] || {};
-  let warn = Number(role.ctxWarn) || def.warn || cfg.ctxWarn;
-  let high = Number(role.ctxHigh) || def.high || cfg.ctxHigh;
+  let warn = Number(role.ctxWarn) || cfg.ctxWarn;
+  let high = Number(role.ctxHigh) || cfg.ctxHigh;
   const win = info && info.fam && settings && settings.contextWindows && Number(settings.contextWindows[info.fam]);
   if (win) {
     warn = Math.min(warn, win * 0.5);
@@ -347,4 +338,4 @@ class Watch {
   }
 }
 
-module.exports = { Watch, WATCH_DEFAULTS: DEFAULTS, ROLE_CTX, ctxLimits };
+module.exports = { Watch, WATCH_DEFAULTS: DEFAULTS, ctxLimits };
