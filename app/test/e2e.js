@@ -162,7 +162,7 @@ const SCENARIOS = {
   async teamcaps({ api, acc, pid, dataDir }) {
     const g = await api('POST', '/api/groups', {
       projectId: pid, name: 'e2e-teamcaps', permissionMode: 'manual',
-      firstTask: 'Panel aracı uye_yetenek_degistir ile Araştırma üyesinde "dataviz" yeteneğinin kapatılması için istek gönder (gerekce: test). Başka hiçbir şey yapma; istek gönderilince "gönderildi" yaz.',
+      firstTask: 'Panel aracı uye_yetenek_degistir ile Araştırma üyesinde varsayılanda kapalı "dataviz" yeteneğinin açılması için istek gönder (gerekce: test). Başka hiçbir şey yapma; istek gönderilince "gönderildi" yaz.',
       rows: [
         { key: 's', roleId: 'sef', accountId: acc, model: 'haiku', effort: 'low', talkAll: true },
         { key: 'a', roleId: 'arastirma', accountId: acc, model: 'haiku', effort: 'low', reportsTo: ['s'] },
@@ -178,12 +178,12 @@ const SCENARIOS = {
       await api('POST', `/api/requests/${req.id}/approve`, {});
       // /api/state oturumun caps alanını göndermez (state.js); kayıt doğrudan groups.json'dan okunur.
       const after = JSON.parse(fs.readFileSync(path.join(dataDir, 'groups.json'), 'utf8')).find((x) => x.id === g.id).sessions.find((x) => x.id === member.id);
-      assert.ok(after.caps && after.caps.off.includes('skill:dataviz'), `kayıt değişmedi: ${JSON.stringify(after.caps)}`);
-      // Oturum boşta kalınca yeni ayar dosyasıyla yeniden açılır (dosya açılışta yazılır).
+      assert.ok(after.caps && after.caps.on.includes('skill:dataviz'), `kayıt değişmedi: ${JSON.stringify(after.caps)}`);
+      // Oturum boşta kalınca yeni ayar dosyasıyla yeniden açılır (dosya açılışta yazılır); ilk açılışta dataviz kapalıydı.
       const f = path.join(dataDir, 'session-settings', `${member.id}.json`);
       const read = () => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
-      const cfg = await until(() => ((read().skillOverrides || {}).dataviz === 'off' ? read() : null), 120000);
-      assert.ok(cfg, `ayar dosyasında dataviz kapalı değil: ${JSON.stringify(read().skillOverrides)}`);
+      const cfg = await until(() => ((read().skillOverrides || {}).dataviz === undefined ? read() : null), 120000);
+      assert.ok(cfg, `ayar dosyasında dataviz hâlâ kapalı: ${JSON.stringify(read().skillOverrides)}`);
       const back = await until(async () => {
         const s = (await api('GET', '/api/state')).groups.find((x) => x.id === g.id).sessions.find((x) => x.id === member.id);
         return !s.pending && s.running ? s : null;

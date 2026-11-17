@@ -54,7 +54,8 @@ test('sessions: başlatma betiği model ve effort verir', () => {
   const { buildScript } = require('../agent');
   const s = buildScript({ name: 'x', sessionId: 'id', model: 'haiku', effort: 'low' });
   assert.match(s, /--model 'haiku' --effort 'low'/);
-  assert.doesNotMatch(buildScript({ name: 'x', sessionId: 'id' }), /--effort/);
+  assert.doesNotMatch(buildScript({ name: 'x', sessionId: 'id' }), /--effort|--strict-mcp-config/);
+  assert.match(buildScript({ name: 'x', sessionId: 'id', mcpConfig: 'm.json' }), /--mcp-config 'm\.json' --strict-mcp-config/);
 });
 
 test('caps: skill listesi öğrenilir, türler ayrılır, kapatma skillOverrides olur', () => {
@@ -104,13 +105,44 @@ test('caps: depodaki skill\'ler rol klasöründeki rollerle gelir, rol değişik
   assert.deepStrictEqual(roles('review-skill'), []);
   assert.deepStrictEqual(writes, ['plan-skill', 'review-skill']);
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'caps.json'), 'utf8'));
-  assert.deepStrictEqual(Object.keys(saved), ['globalOff', 'seen']);
+  assert.deepStrictEqual(Object.keys(saved), ['globalOn', 'seen']);
   c.setRole('pskill:review-skill', 'review', true);
   assert.deepStrictEqual(assigned, { 'plan-skill': ['sef', 'coder'], 'review-skill': ['review'] });
   // Oturuma referans dosyalarıyla birlikte kopyalanır.
   const f = c.forSession('sid', 'sef', null);
   assert.ok(fs.existsSync(path.join(f.addDir, '.claude', 'skills', 'plan-skill', 'references', 'ek.md')));
   assert.ok(!fs.existsSync(path.join(f.addDir, '.claude', 'skills', 'review-skill')));
+});
+
+test('caps: global yetenekler beyaz liste; proje skill\'i açık, açılan MCP oturum dosyasına gider, kurulum ayarı ezer', () => {
+  const { Caps } = require('../services/setup/caps');
+  const c = new Caps(tmp('caps-w'), tmp('builtin-w'), { map: () => ({}), set: () => {} });
+  const inv = [
+    { key: 'plugin:mem@pazar', kind: 'plugin', id: 'mem@pazar', name: 'mem' },
+    { key: 'plugin:git@pazar', kind: 'plugin', id: 'git@pazar', name: 'git' },
+    { key: 'skill:dataviz', kind: 'bundled', name: 'dataviz' },
+    { key: 'skill:kisisel', kind: 'skill', name: 'kisisel' },
+    { key: 'skill:proje-skill', kind: 'project', name: 'proje-skill' },
+    { key: 'mcp:db', kind: 'mcp', name: 'db', config: { command: 'db-mcp' } },
+    { key: 'mcp:web', kind: 'mcp', name: 'web', config: { url: 'http://x' } },
+  ];
+  c.setRole('plugin:git@pazar', 'coder', true);
+  c.setRole('mcp:db', 'coder', true);
+  assert.deepStrictEqual(c.roleKeys('coder', inv).sort(), ['mcp:db', 'plugin:git@pazar', 'skill:proje-skill']);
+  // (a) işaretlenmeyen eklenti / skill kapalı, (b) proje skill'i açık, (c) açılan MCP mcpServers'ta.
+  const f = c.forSession('s1', 'coder', null, inv);
+  assert.deepStrictEqual(f.settings.enabledPlugins, { 'mem@pazar': false });
+  assert.deepStrictEqual(f.settings.skillOverrides, { dataviz: 'off', kisisel: 'off' });
+  assert.deepStrictEqual(f.mcpServers, { db: { command: 'db-mcp' } });
+  assert.deepStrictEqual(f.settings.deny, []);
+  // (d) override.on açar, override.off kapatır (proje skill'i dahil).
+  const g = c.forSession('s2', 'coder', { on: ['skill:dataviz', 'mcp:web'], off: ['plugin:git@pazar', 'mcp:db', 'skill:proje-skill'] }, inv);
+  assert.deepStrictEqual(g.settings.enabledPlugins, { 'mem@pazar': false, 'git@pazar': false });
+  assert.deepStrictEqual(g.settings.skillOverrides, { kisisel: 'off', 'proje-skill': 'off' });
+  assert.deepStrictEqual(g.mcpServers, { web: { url: 'http://x' } });
+  // Eski caps.json'daki globalOff yok sayılır: başka rolde hepsi kapalı.
+  fs.writeFileSync(c.file, JSON.stringify({ globalOff: { 'plugin:mem@pazar': ['review'] }, seen: {} }));
+  assert.deepStrictEqual(c.roleKeys('review', inv), ['skill:proje-skill']);
 });
 
 test('prompts/: her rolün ayarı ve talimatı var, depodaki skill\'ler var olan rollere atanmış', () => {

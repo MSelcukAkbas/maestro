@@ -40,7 +40,8 @@ function psQuote(s) {
 function buildScript({ name, sessionId, resume, permissionMode, model, effort, promptFile, taskFile, settingsFile, mcpConfig, addDir }) {
   const args = ['--name', psQuote(name)];
   if (settingsFile) args.push('--settings', psQuote(settingsFile));
-  if (mcpConfig) args.push('--mcp-config', psQuote(mcpConfig));
+  // Hesabın kendi MCP'leri bağlanmaz; yalnızca oturumun dosyasındakiler (panel + rolün açtıkları).
+  if (mcpConfig) args.push('--mcp-config', psQuote(mcpConfig), '--strict-mcp-config');
   // Rolün panel skill'leri bu klasörün .claude/skills altında.
   if (addDir) args.push('--add-dir', psQuote(addDir));
   if (resume) {

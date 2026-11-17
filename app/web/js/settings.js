@@ -253,13 +253,15 @@ const SettingsView = {
         </section>`;
   },
 
-  // Rolün aldığı depodaki skill'ler ve kapatılan global yetenekler (kayıtlı rol kimliğine göre).
+  // Rolün aldığı depodaki skill'ler ve açtığı global yetenekler (kayıtlı rol kimliğine göre; diğer globaller kapalı).
   roleCaps(rid) {
     const c = this.caps;
     if (!c || c.error) return null;
-    const add = c.skills.filter((s) => s.roles.includes(rid)).map((s) => s.name);
-    const off = Object.entries(c.globalOff).filter(([, roles]) => roles.includes(rid)).map(([k]) => k.split(':').slice(1).join(':').split('@')[0]);
-    return { add, off };
+    const add = [
+      ...c.skills.filter((s) => s.roles.includes(rid)).map((s) => s.name),
+      ...Object.entries(c.globalOn).filter(([, roles]) => roles.includes(rid)).map(([k]) => k.split(':').slice(1).join(':').split('@')[0]),
+    ];
+    return { add };
   },
 
   tabRoles() {
@@ -285,8 +287,7 @@ const SettingsView = {
                       ${r.model ? `<span class="badge">${esc(modelLabel(r.model))}${r.effort ? ` · ${esc(r.effort)}` : ''}</span>` : ''}
                       ${r.permissionMode ? `<span class="badge">${esc(permLabel(r.permissionMode))}</span>` : ''}
                       ${r.readOnly ? '<span class="badge">salt okunur</span>' : ''}
-                      ${rc && rc.add.length ? `<span class="badge acc-green">+${rc.add.length} yetenek</span>` : ''}
-                      ${rc && rc.off.length ? `<span class="badge">${rc.off.length} kapalı</span>` : ''}</span>
+                      ${rc && rc.add.length ? `<span class="badge acc-green">+${rc.add.length} yetenek</span>` : ''}</span>
                     <span class="rs-desc">${esc(firstLine(r.gorevler) || 'Görev yazılmadı')}</span>
                   </span>
                   <span class="chev" aria-hidden="true">›</span>
@@ -391,11 +392,11 @@ const SettingsView = {
       if (u) return `<span class="badge acc-green" title="${u.oturum}/${measured} oturumda kullanıldı">${u.cagri} çağrı</span>`;
       return measured && checked ? `<span class="note" title="Bu rolün ${measured} oturumunda hiç çağrılmadı">kullanılmadı</span>` : '';
     };
-    const offOf = (key) => c.globalOff[key] || [];
-    const on = (key) => !offOf(key).includes(rid);
-    const row = (key, checked, name, badges, desc) => `
+    const on = (key) => (c.globalOn[key] || []).includes(rid);
+    // fixed: proje skill'i projeye ait, her rolde açık; işaret değiştirilemez.
+    const row = (key, checked, name, badges, desc, fixed) => `
           <label class="cap-check">
-            <input type="checkbox" data-cap="${esc(key)}" data-role="${esc(rid)}" ${checked ? 'checked' : ''}>
+            <input type="checkbox" data-cap="${esc(key)}" data-role="${esc(rid)}" ${checked ? 'checked' : ''}${fixed ? ' disabled' : ''}>
             <span class="cc-main"><span class="cap-head"><span class="cap-name mono">${esc(name)}</span>${badges}${key.startsWith('group:') ? '' : used(key, checked)}</span>
               ${desc ? `<span class="cap-desc">${esc(desc)}</span>` : ''}</span>
           </label>`;
@@ -414,19 +415,26 @@ const SettingsView = {
     const seen = [['synced', 'claude.ai skill\'leri'], ['project', 'Proje skill\'leri'], ['bundled', 'Claude Code yerleşik skill\'leri']].map(([kind, title]) => {
       const list = inv.filter((x) => x.kind === kind);
       if (!list.length) return '';
+      if (kind === 'project') return `
+          <div class="card cap-list">
+            <p class="note" style="padding: 12.5px 14.5px">${title}: projeye ait, her rolde açık (${list.length}).</p>
+            <details class="cap-more"><summary>Listeyi gör</summary>
+              ${list.map((x) => row(x.key, true, x.name, tok(x), x.description, true)).join('')}
+            </details>
+          </div>`;
       const openCount = list.filter((x) => on(x.key)).length;
       return `
           <div class="card cap-list">
-            ${row(`group:${kind}`, openCount > 0, `${title}: hepsi`, `<span class="note">${openCount}/${list.length} açık</span>`, 'İşareti kaldırınca bu roldeki hepsi kapanır.')}
+            ${row(`group:${kind}`, openCount > 0, `${title}: hepsi`, `<span class="note">${openCount}/${list.length} açık</span>`, 'İşaretleyince bu roldeki hepsi açılır, kaldırınca hepsi kapanır.')}
             <details class="cap-more"><summary>Tek tek seç</summary>
               ${list.map((x) => row(x.key, on(x.key), x.name, tok(x), x.description)).join('')}
             </details>
           </div>`;
     }).join('');
     return `
-        <p class="note">Değişiklik yeni açılan ya da yenilenen oturumda geçerli olur. ${measured ? `Çağrı sayıları bu rolün ${measured} oturumundan (skill çağrıları, /komutlar ve MCP araçları).` : use && use.keys ? 'Bu rolle henüz ölçülmüş oturum yok; kullanım sayıları ilk oturumlardan sonra görünür.' : ''} Diğer rollerle birlikte görmek için <a href="#/ayarlar/yetenekler" data-act="tab" data-tab="yetenekler">Yetenekler</a>.</p>
+        <p class="note">Hesaplarda kurulu yetenekler varsayılan kapalı, rol işaretlerse açık (proje skill'leri hariç). Değişiklik yeni açılan ya da yenilenen oturumda geçerli olur. ${measured ? `Çağrı sayıları bu rolün ${measured} oturumundan (skill çağrıları, /komutlar ve MCP araçları).` : use && use.keys ? 'Bu rolle henüz ölçülmüş oturum yok; kullanım sayıları ilk oturumlardan sonra görünür.' : ''} Diğer rollerle birlikte görmek için <a href="#/ayarlar/yetenekler" data-act="tab" data-tab="yetenekler">Yetenekler</a>.</p>
         ${card('Panel skill\'leri', panel, 'Panelle gelen (depodaki skills/); yalnızca işaretli rollere verilir.')}
-        ${card('Hesaplarda kurulu olanlar', global, 'İşareti kaldırınca bu roldeki oturumlarda kapanır; hesap ayarların değişmez.')}
+        ${card('Hesaplarda kurulu olanlar', global, 'Varsayılan kapalı; yalnızca işaretlediğin bu rolün oturumlarında açılır. Hesap ayarların değişmez.')}
         ${seen}`;
   },
 

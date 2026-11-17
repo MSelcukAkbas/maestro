@@ -3,7 +3,7 @@ const { settings, caps, HttpError } = require('../panel/context');
 const { route, readBody } = require('../panel/http');
 
 function capsState() {
-  return { ...caps.load(), inventory: caps.inventory(settings.accounts) };
+  return { ...caps.load(), inventory: caps.inventory(settings.accounts).map(({ config, ...x }) => x) };
 }
 
 route('GET', '/api/caps', async () => capsState());

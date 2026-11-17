@@ -32,12 +32,12 @@ function memberRows(group) {
   return memberSnapshot(group).map((m) => ({ session: m.session, running: m.running, status: m.statusText, stats: m.stats, contextPct: m.contextPct, meter: m.info }));
 }
 
-// Rolün aldığı depodaki skill'ler ve kapatılan global yetenekler, tek satır.
+// Rolün aldığı depodaki skill'ler ve açtığı global yetenekler (diğer globaller kapalı), tek satır.
 function roleCaps(roleId) {
   const c = caps.load();
   const add = c.skills.filter((s) => s.roles.includes(roleId)).map((s) => `skill ${s.name}`);
-  const off = Object.entries(c.globalOff).filter(([, roles]) => roles.includes(roleId)).map(([k]) => k.split(':').slice(1).join(':').split('@')[0]);
-  return [add.length ? add.join(', ') : '', off.length ? `kapalı: ${off.join(', ')}` : ''].filter(Boolean).join(' · ');
+  const on = Object.entries(c.globalOn).filter(([, roles]) => roles.includes(roleId)).map(([k]) => k.split(':').slice(1).join(':').split('@')[0]);
+  return [add.length ? add.join(', ') : '', on.length ? `açık: ${on.join(', ')}` : ''].filter(Boolean).join(' · ');
 }
 
 // Grubun projesinde verilebilecek yetenekler (anahtar + ad): hesaplardaki ve oturumlarda görülenler, depodaki skill'ler.

@@ -1,5 +1,5 @@
 // Rol yetenekleri: panelle gelen skill'ler (depodaki skills/) ve hesaplarda global kurulu olanlar (eklenti, skill, MCP).
-// Panel skill'leri yalnızca işaretlenen rollerin oturumlarına verilir; global olanlar rol bazında kapatılabilir.
+// Hepsi beyaz liste: panel skill'leri ve global olanlar yalnızca işaretlenen rollerin oturumlarında açıktır (proje skill'i hariç).
 // Hiçbiri hesapların kendi ayarlarına yazılmaz; her şey oturum açılırken ona özel dosyalarla verilir.
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +9,7 @@ const prompts = require('../core/prompts');
 const { HttpError } = require('../core/errors');
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-// Panelin görev panosu sunucusu; hesaplardaki listede gösterilmez ve hiçbir rolde kapatılmaz.
+// Panelin görev panosu sunucusu; hesaplardaki listede gösterilmez ve her oturumda açıktır.
 const RESERVED_MCP = 'panel';
 // claude.ai hesabından eşitlenen skill'lerin listedeki öneki; skillOverrides tam adla ("anthropic-skills:docs") kapatır.
 const SYNCED_PREFIX = 'anthropic-skills';
@@ -17,11 +17,6 @@ const SYNCED_PREFIX = 'anthropic-skills';
 // rol klasöründe (prompts/roles/<id>/role.json "skills"); panelden yapılan rol değişikliği de oraya yazılır.
 const BUILTIN_DIR = path.join(APP_ROOT, 'skills');
 const ROLE_SKILLS = { map: () => prompts.skillRoles(), set: (name, roles) => prompts.setSkillRoles(name, roles) };
-
-// Claude Code MCP tool adlarında sunucu adının harf, rakam, _ ve - dışındaki karakterleri _ olur.
-function mcpPrefix(name) {
-  return `mcp__${String(name).replace(/[^A-Za-z0-9_-]/g, '_')}`;
-}
 
 function readJsonFile(p) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
@@ -76,13 +71,13 @@ class Caps {
     return out;
   }
 
-  // { skills: [{ name, description, roles, defaults }], globalOff: { key: [roleId] },
+  // { skills: [{ name, description, roles, defaults }], globalOn: { key: [roleId] } (açık roller; eski globalOff yok sayılır),
   //   seen: { skillAdı: { chars, description, at } } — oturumların skill listesinde görülen her skill (kapatılan da kalır) }
   // skills: depodaki skill'ler; roles = rol klasörlerindeki atama (defaults ile başlar, setRole değiştirir).
   load() {
     const c = readJsonFile(this.file) || {};
     const skills = this.builtins().map((b) => ({ name: b.name, description: b.description, roles: [...b.defaults], defaults: b.defaults }));
-    return { skills, globalOff: c.globalOff || {}, seen: c.seen || {} };
+    return { skills, globalOn: c.globalOn || {}, seen: c.seen || {} };
   }
 
   // Oturum kaydındaki skill_listing eki: { names, content }. content satırları "- ad: açıklama" biçimindedir;
@@ -139,13 +134,13 @@ class Caps {
     }
   }
 
-  // Skill'ler caps.json'a yazılmaz; rolleri değiştiyse rol klasörlerine yazılır. caps.json yalnızca globalOff ve seen tutar.
+  // Skill'ler caps.json'a yazılmaz; rolleri değiştiyse rol klasörlerine yazılır. caps.json yalnızca globalOn ve seen tutar.
   save(c) {
     for (const s of c.skills || []) {
       const same = s.roles.length === s.defaults.length && s.roles.every((r) => s.defaults.includes(r));
       if (!same) this.roleSkills.set(s.name, s.roles);
     }
-    writeJsonAt(this.file, { globalOff: c.globalOff, seen: c.seen }, 2);
+    writeJsonAt(this.file, { globalOn: c.globalOn, seen: c.seen }, 2);
   }
 
   // Hesapların kendi kurulumundaki eklentiler, kişisel skill'ler ve MCP sunucuları. Anahtar türü ve adı taşır:
@@ -187,7 +182,7 @@ class Caps {
       for (const [n, cfg] of Object.entries(cj.mcpServers || {})) {
         if (n === RESERVED_MCP) continue;
         const description = cfg.url ? cfg.url : [cfg.command, ...(cfg.args || [])].filter(Boolean).join(' ');
-        add(`mcp:${n}`, { kind: 'mcp', name: n, description }, a.id);
+        add(`mcp:${n}`, { kind: 'mcp', name: n, description, config: cfg }, a.id);
       }
     }
     // Oturumlarda görülen skill'ler: Claude Code'un yerleşik skill'leri (bundled) ve claude.ai'den gelenler (synced,
@@ -227,7 +222,7 @@ class Caps {
 
   // ---------- rol ataması ----------
 
-  // Panel skill'inde roles = açık roller; global olanda globalOff[key] = kapalı roller.
+  // Panel skill'inde roles, global olanda globalOn[key] = açık roller.
   setRole(key, roleId, on) {
     const c = this.load();
     const flip = (list, add) => {
@@ -242,8 +237,8 @@ class Caps {
       if (!item) throw new HttpError(404, 'Yetenek bulunamadı.');
       item.roles = flip(item.roles, on);
     } else if (['plugin', 'skill', 'mcp'].includes(kind) && id) {
-      c.globalOff[key] = flip(c.globalOff[key], !on);
-      if (!c.globalOff[key].length) delete c.globalOff[key];
+      c.globalOn[key] = flip(c.globalOn[key], on);
+      if (!c.globalOn[key].length) delete c.globalOn[key];
     } else throw new HttpError(400, 'Geçersiz yetenek anahtarı.');
     this.save(c);
     return c;
@@ -254,43 +249,56 @@ class Caps {
     const c = this.load();
     const keep = (list) => (list || []).filter((r) => roleIds.includes(r));
     for (const s of c.skills) s.roles = keep(s.roles);
-    for (const k of Object.keys(c.globalOff)) {
-      c.globalOff[k] = keep(c.globalOff[k]);
-      if (!c.globalOff[k].length) delete c.globalOff[k];
+    for (const k of Object.keys(c.globalOn)) {
+      c.globalOn[k] = keep(c.globalOn[k]);
+      if (!c.globalOn[k].length) delete c.globalOn[k];
     }
     this.save(c);
   }
 
-  // Bir rolün varsayılan olarak aldığı yetenek anahtarları (global olanlar: kapatılmadıysa açık; panel skill'leri: işaretliyse).
-  // Anlık rol (custom) yalnızca global yetenekleri alır.
+  // Bir rolün varsayılan olarak aldığı yetenek anahtarları: işaretlendiği global ve panel yetenekleri; proje skill'i
+  // projeye ait olduğundan her rolde açık. Anlık rol (custom) hiçbir şeyi işaretli değildir, yalnızca proje skill'lerini alır.
   roleKeys(roleId, inventory) {
     const c = this.load();
-    const on = inventory.filter((x) => !(c.globalOff[x.key] || []).includes(roleId)).map((x) => x.key);
+    const on = inventory.filter((x) => x.kind === 'project' || (c.globalOn[x.key] || []).includes(roleId)).map((x) => x.key);
     for (const k of c.skills) if (k.roles.includes(roleId)) on.push(`pskill:${k.name}`);
     return on;
   }
 
-  // Oturum açılırken: ayar dosyasına eklenecekler ve --add-dir klasörü.
+  // Oturum açılırken: ayar dosyasına eklenecekler, oturumun MCP dosyasına eklenecek sunucular ve --add-dir klasörü.
+  // Envanterdeki global yetenek rol işaretlemediyse kapatılır; MCP'ler --strict-mcp-config ile yalnızca mcpServers'takiler bağlanır.
   // Skill'ler oturuma özel bir klasöre kopyalanır; depoda sonradan değişen skill bir sonraki açılışta gelir.
   // override: kurulumda bu oturum için rol varsayılanının üstüne açılan / kapatılan anahtarlar ({ on: [], off: [] }).
-  forSession(sessionId, roleId, override) {
+  forSession(sessionId, roleId, override, inventory = []) {
     const c = this.load();
     const on = new Set((override && override.on) || []);
     const off = new Set((override && override.off) || []);
     const settings = { enabledPlugins: {}, skillOverrides: {}, deny: [], allow: [] };
-    const globalKeys = new Set([...Object.keys(c.globalOff), ...off].filter((k) => /^(plugin|skill|mcp):/.test(k)));
-    for (const key of globalKeys) {
-      if (on.has(key) || !(off.has(key) || (c.globalOff[key] || []).includes(roleId))) continue;
-      const [kind, ...rest] = key.split(':');
-      const id = rest.join(':');
-      if (kind === 'plugin') settings.enabledPlugins[id] = false;
-      else if (kind === 'skill') settings.skillOverrides[id] = 'off';
-      else if (kind === 'mcp' && id !== RESERVED_MCP) settings.deny.push(mcpPrefix(id));
-    }
+    const mcpServers = {};
     const panelOn = (key, roles) => !off.has(key) && (on.has(key) || roles.includes(roleId));
+    const skills = c.skills.filter((s) => panelOn(`pskill:${s.name}`, s.roles));
+    // Aynı adlı panel skill'i açıksa global skill'i kapatmak onu da gizler; o ad kapatılmaz.
+    const panelNames = new Set(skills.map((s) => s.name));
+    const close = (kind, id) => {
+      if (kind === 'plugin') settings.enabledPlugins[id] = false;
+      else if (kind === 'skill' && !panelNames.has(id)) settings.skillOverrides[id] = 'off';
+    };
+    const known = new Set();
+    for (const x of inventory) {
+      known.add(x.key);
+      const isOn = on.has(x.key) || (!off.has(x.key) && (x.kind === 'project' || (c.globalOn[x.key] || []).includes(roleId)));
+      if (x.kind === 'mcp') {
+        if (isOn && x.name !== RESERVED_MCP) mcpServers[x.name] = x.config;
+      } else if (!isOn) close(x.kind === 'plugin' ? 'plugin' : 'skill', x.kind === 'plugin' ? x.id : x.name);
+    }
+    // Envanterde olmayan ama açıkça kapatılan (kurulum satırı, şef isteği) eklenti / skill.
+    for (const key of off) {
+      if (known.has(key) || on.has(key)) continue;
+      const [kind, ...rest] = key.split(':');
+      if (kind === 'plugin' || kind === 'skill') close(kind, rest.join(':'));
+    }
     const dir = path.join(this.sessionDir, sessionId);
     fs.rmSync(dir, { recursive: true, force: true });
-    const skills = c.skills.filter((s) => panelOn(`pskill:${s.name}`, s.roles));
     let addDir = null;
     for (const s of skills) {
       const src = path.join(this.builtinDir, s.name);
@@ -298,8 +306,8 @@ class Caps {
       fs.cpSync(src, path.join(dir, '.claude', 'skills', s.name), { recursive: true });
       addDir = dir;
     }
-    return { settings, addDir };
+    return { settings, mcpServers, addDir };
   }
 }
 
-module.exports = { Caps, mcpPrefix, RESERVED_MCP };
+module.exports = { Caps, RESERVED_MCP };

@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { makeDataDir, startPanel, wait, until } = require('./lib');
+const PORT = Number(process.env.TEST_PANEL_PORT) || 7799;
 
 (async () => {
   const p = await startPanel(makeDataDir('panel-smoke'));
@@ -15,7 +16,7 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     calls++;
     let status;
     try {
-      const r = await fetch(`http://127.0.0.1:7799${url}`, { method, headers: { 'x-panel-token': p.token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+      const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { method, headers: { 'x-panel-token': p.token, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
       status = r.status;
       const j = await r.json().catch(() => ({}));
       if (!want(status)) fails.push(`${method} ${url} → ${status} ${j.error || ''}`);
@@ -41,6 +42,21 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     await wait(1500);
     await hit('POST', `/api/groups/${g.id}/stop`);
     await until(async () => !(await hit('GET', '/api/state')).groups.find((x) => x.id === g.id).sessions[0].running, 15000, 500);
+    // Yetenek beyaz listesi: rolün açmadığı hesap eklentileri oturumda kapalı, MCP dosyasında panel + rolün açtıkları.
+    try {
+      const capsNow = await hit('GET', '/api/caps');
+      const roleOn = (k) => ((capsNow.globalOn || {})[k] || []).includes('arastirma');
+      const ss = JSON.parse(fs.readFileSync(path.join(p.dataDir, 'session-settings', `${sid}.json`), 'utf8'));
+      const offPlugins = (capsNow.inventory || []).filter((x) => x.kind === 'plugin' && !roleOn(x.key));
+      const wrong = offPlugins.filter((x) => (ss.enabledPlugins || {})[x.id] !== false).map((x) => x.id);
+      if (wrong.length) fails.push(`session-settings: rolün açmadığı eklenti kapalı değil: ${wrong.join(', ')}`);
+      const mcp = Object.keys(JSON.parse(fs.readFileSync(path.join(p.dataDir, 'mcp', `${sid}.json`), 'utf8')).mcpServers || {}).sort();
+      const want = ['panel', ...(capsNow.inventory || []).filter((x) => x.kind === 'mcp' && roleOn(x.key)).map((x) => x.name)].sort();
+      if (JSON.stringify(mcp) !== JSON.stringify(want)) fails.push(`mcp dosyası: ${mcp.join(', ')} (beklenen ${want.join(', ')})`);
+      console.log(`beyaz liste: ${offPlugins.length} eklenti kapalı, MCP: ${mcp.join(', ')}`);
+    } catch (err) {
+      fails.push(`oturum dosyaları okunamadı: ${err.message}`);
+    }
     await hit('GET', `/api/groups/${g.id}/activity`);
     await hit('GET', `/api/groups/${g.id}/board`);
     const card = await hit('POST', `/api/groups/${g.id}/board`, { title: 'Duman kartı', desc: 'açıklama', assignee: sid });
@@ -125,7 +141,7 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
 
     // Erişim anahtarı yenileme: eski anahtar reddedilmeli, yeni anahtar çalışmalı.
     const rot = await hit('POST', '/api/token/rotate');
-    const old = await fetch('http://127.0.0.1:7799/api/state', { headers: { 'x-panel-token': p.token } });
+    const old = await fetch(`http://127.0.0.1:${PORT}/api/state`, { headers: { 'x-panel-token': p.token } });
     if (old.status !== 401) fails.push(`eski anahtar hâlâ geçerli (${old.status})`);
     if (rot.token) p.token = rot.token;
     else p.token = fs.readFileSync(path.join(p.dataDir, 'token.txt'), 'utf8').trim();
@@ -138,7 +154,7 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     else if (p.child.exitCode !== 0) fails.push(`shutdown çıkış kodu ${p.child.exitCode}`);
     shut = true;
   } finally {
-    const alive = shut || await fetch('http://127.0.0.1:7799/api/state', { headers: { 'x-panel-token': p.token } }).then((r) => r.ok).catch(() => false);
+    const alive = shut || await fetch(`http://127.0.0.1:${PORT}/api/state`, { headers: { 'x-panel-token': p.token } }).then((r) => r.ok).catch(() => false);
     if (!alive) fails.push(`panel düştü:\n${p.log().split('\n').slice(-6).join('\n')}`);
     const errs = p.log().split('\n').filter((l) => /TypeError|ReferenceError|SyntaxError|at .*index\.js/.test(l));
     if (errs.length) fails.push(`sunucu günlüğünde hata:\n${errs.slice(0, 8).join('\n')}`);

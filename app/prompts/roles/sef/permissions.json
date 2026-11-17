@@ -1,5 +1,10 @@
 {
   "mode": "",
   "allow": [],
-  "deny": []
+  "deny": [
+    "Edit",
+    "Write",
+    "NotebookEdit",
+    "Bash"
+  ]
 }
