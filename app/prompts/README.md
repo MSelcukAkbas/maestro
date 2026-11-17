@@ -121,7 +121,6 @@ metin bulunur. Sistem istemi bunların bu sırayla, kendi başlıklarının alt�
 |---|---|---|
 | `bekci` | Bekçinin hamle seçimi (compact / taşı / yenile / bekle) | `model`, `effort`, `timeoutSec` |
 | `kurulum-danismani` | Kurulum ekranındaki "optimize et" | `model`, `maxTurns`, `timeoutSec` |
-| `rol-danismani` | Rol sayfasındaki "Rolü optimize et": rolü ve geçmiş kullanımını (yetenek başına çağrı sayısı dahil) inceler, soru sorar, cevaplara göre küçük değişiklik önerir | `model`, `effort`, `timeoutSec`, `maxQuestions`, `maxChanges`, `maxTextChange`, `historySessions` |
 | `prompt-gelistirici` | Terminalin sağ altındaki ✨: kullanıcının üyeye yazacağı ham mesajı düzeltir, kısa gerekçelerle gösterir (soru sormaz; çıktı `metin`, `degisti`, `gerekceler`). Görev kartı penceresindeki "✨ Geliştir" de bunu kullanır (`kart.md` görevlere eklenir, çıktıya `baslik` girer) | `model`, `effort`, `timeoutSec`, `maxInput`, `maxReasons` |
 
 ## messages/

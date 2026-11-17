@@ -88,8 +88,7 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     await hit('POST', '/api/requests/999999/approve', {});
     await hit('POST', '/api/watch/ops/yok/cancel');
 
-    // Rol danışmanı: bilinmeyen rol model çağırmadan 404.
-    await hit('POST', '/api/roles/yok-boyle/optimize', { step: 'sorular' });
+    // Rol sayfasının yetenek kullanım sayıları.
     const cu = await hit('GET', '/api/roles/review/cap-usage');
     if (typeof cu.oturum !== 'number' || !cu.keys) fails.push('GET /api/roles/review/cap-usage → biçim yanlış');
     await hit('GET', '/api/roles/yok-boyle/cap-usage', undefined, (s) => s === 404);
