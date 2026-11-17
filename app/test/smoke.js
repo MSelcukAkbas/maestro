@@ -53,7 +53,6 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     await hit('PUT', `/api/groups/${g.id}/notes/${nid}`, { title: 'Not', body: 'gövde 2', expect: 1 });
     await hit('GET', `/api/groups/${g.id}/notes/${nid}/history`);
     await hit('POST', `/api/groups/${g.id}/notes/${nid}/restore`, { index: 0 });
-    await hit('POST', `/api/groups/${g.id}/notes/${nid}/unarchive`);
     await hit('DELETE', `/api/groups/${g.id}/notes/${nid}`);
     await hit('POST', `/api/groups/${g.id}/remind`, { text: 'hatırlatma', to: [sid] });
     await hit('GET', `/api/groups/${g.id}/close`);

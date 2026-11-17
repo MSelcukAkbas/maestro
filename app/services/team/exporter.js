@@ -41,7 +41,6 @@ function noteMd(n, actor) {
     `- Yazan: ${actor(n.by)}`,
     `- Eklendi: ${fmt(n.createdAt)} · son düzenleme: ${fmt(n.updatedAt)}${n.updatedBy ? ` (${actor(n.updatedBy)})` : ''}`,
   ];
-  if (n.archived) meta.push(n.mergedInto ? `- #${n.mergedInto} notuyla birleştirildi (${fmt(n.archivedAt)})` : `- Arşive alındı (${fmt(n.archivedAt)})`);
   return [`# #${n.id} ${n.title}`, '', ...meta, '', n.body, ''].join('\n');
 }
 
@@ -66,8 +65,6 @@ function exportGroup(opts) {
   for (let i = 2; fs.existsSync(dir); i++) dir = path.resolve(projectPath, `${rel}-${i}`);
   rel = path.relative(projectPath, dir).replace(/\\/g, '/');
 
-  const live = notes.filter((n) => !n.archived);
-  const archived = notes.filter((n) => n.archived);
   const open = cards.filter((c) => c.status !== 'done').sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.id - b.id);
   const done = cards.filter((c) => c.status === 'done');
   const files = [];
@@ -86,16 +83,14 @@ function exportGroup(opts) {
     '',
     `- [Yapılacaklar](01-yapilacaklar.md) — ${open.length} açık kart`,
     `- [Biten işler](02-biten-isler.md) — ${done.length} kart`,
-    `- Notlar (${live.length}):`,
-    ...live.map((n) => `  - [#${n.id} ${n.title}](notlar/${encodeURI(noteFile(n))})`),
-    ...(archived.length ? [`- Arşiv (${archived.length}; birleştirilmiş ya da arşive alınmış):`, ...archived.map((n) => `  - [#${n.id} ${n.title}](arsiv/${encodeURI(noteFile(n))})`)] : []),
+    `- Notlar (${notes.length}):`,
+    ...notes.map((n) => `  - [#${n.id} ${n.title}](notlar/${encodeURI(noteFile(n))})`),
     '',
   ];
   write('00-icindekiler.md', toc.join('\n'));
   write('01-yapilacaklar.md', [`# Yapılacaklar — ${group.name}`, '', open.length ? 'Panodaki açık kartlar: önce yapılıyor, sonra review, sonra yapılacak.' : 'Açık kart yok.', '', ...open.map((c) => cardMd(c, actor, statusText))].join('\n'));
   write('02-biten-isler.md', [`# Biten işler — ${group.name}`, '', ...(done.length ? done.map((c) => cardMd(c, actor, statusText)) : ['Biten kart yok.'])].join('\n'));
-  for (const n of live) write(`notlar/${noteFile(n)}`, noteMd(n, actor));
-  for (const n of archived) write(`arsiv/${noteFile(n)}`, noteMd(n, actor));
+  for (const n of notes) write(`notlar/${noteFile(n)}`, noteMd(n, actor));
   return { dir, rel, files };
 }
 

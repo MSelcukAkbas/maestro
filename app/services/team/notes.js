@@ -21,8 +21,6 @@ function short(s, max) {
 const MAX_TITLE = 200;
 const MAX_BODY = 20000;
 const HISTORY_MAX = 30;
-// Kaldırılan not düzenleyicinin eski notlardaki kimliği; yalnızca gösterimde kullanılır.
-const CURATOR = 'curator';
 
 // Kullanıcının yazdığı kısımlar: kullanıcının kendi notu bütünüyle onundur; model notunda kullanıcının eklediği ya da
 // değiştirdiği satırlar kendi satırlarında [kullanıcı] … [/kullanıcı] arasında durur. İşaretleri sunucu, kullanıcının
@@ -127,7 +125,6 @@ function diffOwnership(oldLines, texts) {
 const members = (group) => group.sessions.filter((s) => !s.removed);
 function actorName(group, actor) {
   if (actor === 'user') return 'kullanıcı';
-  if (actor === CURATOR) return 'not düzenleyici';
   const s = group.sessions.find((x) => x.id === actor);
   return s ? s.name : 'bilinmeyen üye';
 }
@@ -157,12 +154,16 @@ class Notes {
   }
 
   // { seq, notes: [{ id, title, body, by, createdAt, updatedAt, updatedBy, to: [sid], delivered: { sid: ts },
-  //   history: [{ title, body, by, at }], archived, mergedInto }], pending: { sid: [{ id, kind, ts }] },
+  //   history: [{ title, body, by, at }] }], pending: { sid: [{ id, kind, ts }] },
   //   reminders: { sid: [{ text, ts }] } }
   load(gid) {
     try {
       const n = JSON.parse(fs.readFileSync(this.file(gid), 'utf8'));
-      if (n && Array.isArray(n.notes)) return { pending: {}, reminders: {}, ...n };
+      if (n && Array.isArray(n.notes)) {
+        // Kaldırılan arşiv / birleştirme izleri eski kayıtlarda kalmış olabilir; düz not sayılır.
+        for (const x of n.notes) for (const k of ['archived', 'archivedAt', 'archivedBy', 'mergedInto']) delete x[k];
+        return { pending: {}, reminders: {}, ...n };
+      }
     } catch {}
     return { seq: 0, notes: [], pending: {}, reminders: {} };
   }
@@ -224,7 +225,6 @@ class Notes {
   update(group, id, { title, body, expect }, actor) {
     const n = this.load(group.id);
     const note = this.find(n, id);
-    if (note.archived) throw new NoteError(409, `#${note.id} arşivde${note.mergedInto ? ` (#${note.mergedInto} notuyla birleştirildi)` : ''}; güncel not ${note.mergedInto ? `#${note.mergedInto}` : 'yok'}.`);
     if (expect != null && Number(expect) !== note.updatedAt) throw new NoteError(409, `#${note.id} sen okuduktan sonra değişti; not_oku ile yeniden oku, sonra düzenle.`);
     if (actor !== 'user' && note.by !== actor) throw new NoteError(403, `#${note.id} notunu ${actorName(group, note.by)} ekledi; yalnızca o ya da kullanıcı değiştirebilir. Ek bilgi için yeni not ekle.`);
     if (actor !== 'user' && note.by === 'user' && (body != null || title != null)) throw new NoteError(403, `#${note.id} kullanıcının notu; değiştirilemez. Ek bilgi için yeni not ekle.`);
@@ -271,19 +271,6 @@ class Notes {
     note.body = h.body;
     note.updatedAt = Date.now();
     note.updatedBy = 'user';
-    this.save(group.id, n);
-    return note;
-  }
-
-  // Arşivdeki notu geri getirir (birleştirmenin geri alınması; hedefin önceki sürümü geçmişinde durur).
-  unarchive(group, id) {
-    const n = this.load(group.id);
-    const note = this.find(n, id);
-    if (!note.archived) return note;
-    note.archived = false;
-    delete note.mergedInto;
-    delete note.archivedAt;
-    delete note.archivedBy;
     this.save(group.id, n);
     return note;
   }
@@ -412,21 +399,13 @@ function noteText(group, note) {
 
 function readNote(notes, group, id) {
   const all = notes.load(group.id).notes;
-  let note = all.find((x) => x.id === Number(id));
+  const note = all.find((x) => x.id === Number(id));
   if (!note) throw new NoteError(404, `Not bulunamadı: #${id}`);
-  let prefix = '';
-  // Birleştirilmiş not: güncel hali hedefte.
-  for (let i = 0; note.archived && note.mergedInto && i < 10; i++) {
-    const next = all.find((x) => x.id === note.mergedInto);
-    if (!next) break;
-    prefix = `#${id} #${next.id} notuyla birleştirildi; güncel hali:\n\n`;
-    note = next;
-  }
-  return prefix + noteText(group, note);
+  return noteText(group, note);
 }
 
 function listNotes(notes, group, q) {
-  let list = notes.load(group.id).notes.filter((x) => !x.archived);
+  let list = notes.load(group.id).notes;
   if (q) list = list.filter((x) => `${x.title}\n${x.body}`.toLocaleLowerCase('tr').includes(q));
   if (!list.length) return q ? 'Bu kelimeyi içeren not yok.' : 'Not defteri boş.';
   return list.slice().reverse().map((x) => `${noteLine(group, x)}${x.body ? `\n  ${short(plainBody(x.body), 200)}` : ''}`).join('\n');

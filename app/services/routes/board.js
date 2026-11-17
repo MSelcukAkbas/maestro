@@ -198,12 +198,6 @@ route('POST', '/api/groups/([\\w-]+)/notes/(\\d+)/restore', async (req, m) => {
   return { notes: notesView(g) };
 });
 
-route('POST', '/api/groups/([\\w-]+)/notes/(\\d+)/unarchive', async (req, m) => {
-  const g = boardGroup(m[1]);
-  noteCall(() => notes.unarchive(g, m[2]));
-  return { notes: notesView(g) };
-});
-
 route('DELETE', '/api/groups/([\\w-]+)/notes/(\\d+)', async (req, m) => {
   const g = boardGroup(m[1]);
   noteCall(() => notes.remove(g, m[2], 'user'));

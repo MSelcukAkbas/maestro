@@ -568,7 +568,6 @@ body.work main { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .own-tag { position: absolute; top: 3px; right: 9px; font-size: 10px; color: var(--info); letter-spacing: .02em; }
 .own-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: var(--info-soft); color: var(--info); font-size: 10.5px; }
 .own-badge.soft { background: transparent; border: 1px solid #2f4a78; }
-.nr-banner { margin: 12.5px 20px 0; padding: 9px 12.5px; border-radius: 9px; background: var(--warn-soft); color: var(--warn-text); font-size: 11.5px; }
 /* Not geçmişi */
 .nr-hist { margin: 12.5px 20px 0; padding: 11px 12.5px; border: 1px solid var(--line); border-radius: 9px; background: var(--sunken); display: flex; flex-direction: column; gap: 9px; }
 .nh-head { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
@@ -580,9 +579,6 @@ body.work main { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .nh-item .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .nh-prev { max-height: 270px; overflow: auto; padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 7px; background: var(--surface); }
 /* Not listesinin altı: arşiv geçişi */
-.ns-foot { display: flex; flex-direction: column; gap: 5.5px; padding-top: 9px; border-top: 1px solid var(--line-soft); }
-.ns-foot:empty { display: none; }
-.ns-foot .linkish { align-self: flex-start; font-size: 11.5px; }
 /* Satır içi not düzenleyici */
 .ne { display: flex; flex-direction: column; gap: 11px; padding: 16px 20px 20px; flex: 1; min-height: 0; }
 .ne-top { display: flex; align-items: center; gap: 9px; }
@@ -597,7 +593,7 @@ body.work main { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .ne-body:focus { outline: none; }
 .ne-preview { flex: 1; padding: 11px 12.5px; overflow: auto; }
 .ne-foot { display: flex; justify-content: flex-end; gap: 7px; }
-@media (max-width: 720px) { .ne { padding: 12.5px; } .ne-hint { display: none; } .nr-banner, .nr-hist { margin: 11px 12.5px 0; } }
+@media (max-width: 720px) { .ne { padding: 12.5px; } .ne-hint { display: none; } .nr-hist { margin: 11px 12.5px 0; } }
 .md { font-size: 12.5px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere; }
 .md > * { margin: 0; }
 .md > * + * { margin-top: 9px; }

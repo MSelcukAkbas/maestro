@@ -12,7 +12,6 @@ const SETTINGS_TABS = [
 ];
 // "Ayarları kaydet" ile kaydedilen sekmeler; diğerlerindeki işlemler hemen uygulanır.
 const FORM_TABS = ['hesaplar', 'roller', 'genel'];
-const CAP_KIND = { plugin: 'eklenti', skill: 'skill', mcp: 'MCP' };
 // Salt okunur rolde kapatılan araçlar (services/core/prompts.js READ_ONLY_TOOLS ile aynı).
 const READ_ONLY_TOOLS = ['Edit', 'Write', 'NotebookEdit'];
 
@@ -491,7 +490,7 @@ const SettingsView = {
               </div>`).join('')}
           </div>
           <div><button class="btn ghost" data-act="add-acc">${ICON_PLUS} Hesap ekle</button></div>
-          <p class="note">Paneldeki oturumlar bu klasörü CLAUDE_CONFIG_DIR olarak kullanır; PowerShell'deki claude32 / claude37 / claudeselo ile aynı mantık.</p>
+          <p class="note">Paneldeki oturumlar bu klasörü CLAUDE_CONFIG_DIR olarak kullanır; terminalde ayrı hesaplar için CLAUDE_CONFIG_DIR vermekle aynı mantık.</p>
         </section>`;
   },
 

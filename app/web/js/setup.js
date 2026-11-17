@@ -178,30 +178,11 @@ const SetupView = {
     return `${this.project.name} · ${this.rowLabel(row, i)} · ${row.accountId} · ${hhmm()}`;
   },
 
-  // Akış notunun otomatik hali: ekipteki her oturumun adı, rolü, hesabı, modeli, izin modu, görevi ve bağlantıları.
+  // Akış notunun otomatik hali: ekipteki rollere göre iş akışı (ekip listesi üye isteminin {{ekip}} bölümünde zaten var).
   buildFlow() {
     const f = this.form;
-    const modelLabel = (m) => (MODELS.find(([v]) => v === m) || MODELS[0])[1];
-    const firstLine = (t) => String(t || '').split('\n').map((s) => s.trim()).find(Boolean) || '—';
-    const nameOfKey = (k) => {
-      const j = f.rows.findIndex((x) => x.key === k);
-      return j >= 0 ? this.namePreview(f.rows[j], j) : null;
-    };
-    const lines = [`Ekip (${f.rows.length} oturum):`];
-    f.rows.forEach((r, i) => {
-      const role = r.roleId === 'custom' ? r.customLabel || 'Anlık rol' : (this.roleOf(r) || {}).label || '?';
-      const task = r.roleId === 'custom' ? r.customPrompt : this.rolePromptOf(r);
-      const acc = account(r.accountId);
-      lines.push(`${i + 1}. ${this.namePreview(r, i)} — ${role} · ${acc ? acc.name : r.accountId} · ${modelLabel(r.model)}${r.effort ? ` (effort ${r.effort})` : ''} · izin: ${permLabel(r.permissionMode || f.permissionMode)}`);
-      lines.push(`   Görev: ${firstLine(task)}`);
-      const to = r.reportsTo.map(nameOfKey).filter(Boolean);
-      const links = [];
-      if (to.length) links.push(`rapor verir: ${to.join(', ')}`);
-      if (r.talkAll) links.push('herkesle konuşur');
-      if (links.length) lines.push(`   ${links.join('; ')}`);
-    });
     const ids = f.rows.map((r) => r.roleId);
-    lines.push('', 'İş akışı:');
+    const lines = ['İş akışı:'];
     if (ids.includes('sef')) lines.push('- Şef görevi alt işlere böler, rolüne göre üyelere dağıtır; sonuçları birleştirip kullanıcıya özetler.');
     const writers = CODER_ROLES.filter((id) => ids.includes(id));
     const coders = writers.map((id) => (state.settings.roles.find((x) => x.id === id) || {}).label || id).join(', ');

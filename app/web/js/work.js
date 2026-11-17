@@ -136,8 +136,7 @@ function createTerm(sessionId, body) {
   return obj;
 }
 
-// Ekip görünümü (harita + zaman şeritleri + mesajlar) yardımcıları. Eski kayıtlı "map" / "time" / "msgs" görünümü "team" olur.
-const teamView = (v) => (['map', 'time', 'msgs'].includes(v) ? 'team' : v);
+// Ekip görünümü (harita + zaman şeritleri + mesajlar) yardımcıları.
 const MAP_WINDOWS = [['15m', '15 dk', 15 * 60000], ['1h', '1 saat', 3600000], ['all', 'Tümü', 0]];
 const ROLE_COLORS = {
   sef: '#f0b45a', coder: '#6aa8ff', review: '#b690ff', debug: '#ef6b6b', kalite: '#34d1a0',
@@ -201,7 +200,7 @@ const WorkView = {
     this.gid = id;
     this.selected = sid || null;
     this.layout = ['grid', 'split'].includes(store(LAYOUT_KEY)) ? store(LAYOUT_KEY) : 'tek';
-    this.view = ['team', 'board', 'notes', 'bekci'].includes(teamView(store(VIEW_KEY))) ? teamView(store(VIEW_KEY)) : 'terms';
+    this.view = ['team', 'board', 'notes', 'bekci'].includes(store(VIEW_KEY)) ? store(VIEW_KEY) : 'terms';
     this.noteSel = null;
     this.noteReading = false;
     this.noteQuery = '';
@@ -215,7 +214,6 @@ const WorkView = {
     this.srcView = false;
     this.noteEd = null;
     this.noteHist = null;
-    this.showArchived = false;
     this.lineSel = null;
     this.notesKey = null;
     this.boardKey = null;
@@ -1388,16 +1386,8 @@ const WorkView = {
       if (a === 'hist') return this.openHistory(id);
       if (a === 'hsel') { this.noteHist.sel = Number(b.dataset.hi); this.notesKey = null; return this.renderNotes(this.group(), this.lastNotes); }
       if (a === 'hrestore') return this.restoreVersion(Number(b.dataset.hi));
-      if (a === 'unarch') return this.unarchiveNote(id);
       // Buradan sonrakiler okuma alanını değiştirir: açık düzenleyicide kaydedilmemiş değişiklik varsa sorulur.
-      if (['tab', 'sel', 'back', 'new', 'edit', 'arch', 'dsel', 'dhit'].includes(a) && !this.leaveEdit()) return;
-      if (a === 'arch') {
-        this.showArchived = !this.showArchived;
-        this.noteSel = null;
-        this.noteHist = null;
-        this.notesKey = null;
-        return this.renderNotes(this.group(), this.lastNotes);
-      }
+      if (['tab', 'sel', 'back', 'new', 'edit', 'dsel', 'dhit'].includes(a) && !this.leaveEdit()) return;
       if (a === 'tab') {
         this.noteTab = b.dataset.tab;
         store(NOTETAB_KEY, this.noteTab);
@@ -1431,9 +1421,6 @@ const WorkView = {
       else if (a === 'edit') this.startEdit(id);
       else if (a === 'sel' || a === 'back') {
         if (a === 'sel') {
-          // Arşivdeki notun hedefine geçerken liste de ona göre değişir.
-          const t = (this.lastNotes.notes || []).find((x) => x.id === id);
-          if (t && !!t.archived !== !!this.showArchived) this.showArchived = !!t.archived;
           if (this.noteSel !== id) this.noteHist = null;
           this.noteSel = id;
           this.lineSel = null;
@@ -1497,16 +1484,6 @@ const WorkView = {
     });
   },
 
-  async unarchiveNote(id) {
-    const r = await act(() => api('POST', `/api/groups/${this.gid}/notes/${id}/unarchive`), 'Not arşivden çıkarıldı.');
-    if (!r) return;
-    this.lastNotes = r;
-    this.showArchived = false;
-    this.noteSel = id;
-    this.notesKey = null;
-    this.renderNotes(this.group(), r);
-  },
-
   async refreshNotes(g) {
     if (this.loadingNotes) return;
     this.loadingNotes = true;
@@ -1515,9 +1492,7 @@ const WorkView = {
       this.renderNotes(g, this.lastNotes);
     } catch (err) {
       this.notesKey = null;
-      $('#activity').innerHTML = err.status === 404
-        ? '<div class="empty">Grup notları için panel sunucusunun yeniden başlatılması gerekiyor (yeni sürüm henüz yüklenmedi).</div>'
-        : `<div class="empty">Notlar alınamadı: ${esc(err.message)}</div>`;
+      $('#activity').innerHTML = `<div class="empty">Notlar alınamadı: ${esc(err.message)}</div>`;
     } finally {
       this.loadingNotes = false;
     }
@@ -1541,7 +1516,6 @@ const WorkView = {
                   <button class="btn small primary" data-nact="new">${ICON_PLUS} Not ekle</button>
                 </div>
                 <div class="ns-list" id="notes-list" role="list"></div>
-                <div class="ns-foot" id="notes-foot"></div>
               </div>
               <div class="ns-pane" id="ns-docs">
                 <div class="ns-head">
@@ -1561,9 +1535,7 @@ const WorkView = {
     if (docsTab) this.loadDocs(g);
     const members = g.sessions.filter((s) => !s.removed);
     const q = (this.noteQuery || '').trim().toLocaleLowerCase('tr');
-    const archived = data.notes.filter((n) => n.archived).length;
-    if (!archived) this.showArchived = false;
-    const list = data.notes.slice().reverse().filter((n) => !!n.archived === !!this.showArchived && (!q || `${n.title}\n${n.body}`.toLocaleLowerCase('tr').includes(q)));
+    const list = data.notes.slice().reverse().filter((n) => (!q || `${n.title}\n${n.body}`.toLocaleLowerCase('tr').includes(q)));
     if (!this.noteEd && !list.some((n) => n.id === this.noteSel)) this.noteSel = list.length ? list[0].id : null;
     $('#notes-app').classList.toggle('reading', !!this.noteReading && (docsTab ? !!this.docSel : this.noteSel != null));
     if (docsTab) {
@@ -1571,13 +1543,12 @@ const WorkView = {
       this.notesKey = null;
       return this.renderDocs(g);
     }
-    const key = JSON.stringify([data.notes, members.map((s) => [s.id, s.roleLabel]), q, this.noteSel, this.noteReading, this.srcView, this.showArchived, this.noteHist, !!this.noteEd, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([data.notes, members.map((s) => [s.id, s.roleLabel]), q, this.noteSel, this.noteReading, this.srcView, this.noteHist, !!this.noteEd, Math.floor(Date.now() / 60000)]);
     if (key === this.notesKey) return;
     this.notesKey = key;
     this.docKey = null;
     const nameOf = (sid) => {
       if (sid === 'user') return { label: 'sen', color: 'var(--text-2)' };
-      if (sid === 'curator') return { label: 'not düzenleyici', color: 'var(--muted)' };
       const s = g.sessions.find((x) => x.id === sid);
       return s ? { label: `${s.roleLabel} · ${s.accountId}`, color: roleColor(s) } : { label: 'çıkarılmış üye', color: 'var(--muted)' };
     };
@@ -1594,12 +1565,11 @@ const WorkView = {
       return `
           <button class="ns-item" role="listitem" data-nact="sel" data-nid="${n.id}" aria-current="${n.id === this.noteSel}">
             <span class="ns-top"><span class="ns-name">${esc(n.title)}</span><span class="ns-time">${esc(timeAgo(n.updatedAt || n.createdAt))}</span></span>
-            <span class="ns-meta">${who(n.by)}${waiting ? `<span class="kc-deliv wait">${waiting} bekliyor</span>` : ''}${n.archived && n.mergedInto ? `<span class="note">→ #${n.mergedInto}</span>` : ''}</span>
+            <span class="ns-meta">${who(n.by)}${waiting ? `<span class="kc-deliv wait">${waiting} bekliyor</span>` : ''}</span>
             ${n.body ? `<span class="ns-prev">${esc(notePlain(n.body).replace(/[#*`>\-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180))}</span>` : ''}
           </button>`;
-    }).join('') : `<div class="ns-empty">${q ? 'Aramaya uyan not yok.' : this.showArchived ? 'Arşiv boş.' : 'Henüz not yok.'}</div>`;
+    }).join('') : `<div class="ns-empty">${q ? 'Aramaya uyan not yok.' : 'Henüz not yok.'}</div>`;
     listEl.scrollTop = scroll;
-    this.renderNotesFoot(archived);
 
     const read = $('#notes-read');
     if (this.noteEd) return this.renderEditor(g, read);
@@ -1633,14 +1603,12 @@ const WorkView = {
           </div>
           <div class="nr-actions">
             ${n.body ? `<div class="seg" role="group" aria-label="Görünüm"><button data-nact="src" data-src="0" aria-pressed="${!this.srcView}">Görünüm</button><button data-nact="src" data-src="1" aria-pressed="${!!this.srcView}">Satırlar</button></div>` : ''}
-            ${n.archived ? `<button class="btn small" data-nact="unarch" data-nid="${n.id}">Arşivden çıkar</button>` : `
             <button class="btn small primary" data-nact="remind" data-kind="note">${this.lineSel ? `Hatırlat (satır ${this.lineSel.from}${this.lineSel.to > this.lineSel.from ? `–${this.lineSel.to}` : ''})` : 'Hatırlat'}</button>
-            <button class="btn small" data-nact="edit" data-nid="${n.id}">Düzenle</button>`}
+            <button class="btn small" data-nact="edit" data-nid="${n.id}">Düzenle</button>
             ${n.historyCount ? `<button class="btn small ghost" data-nact="hist" data-nid="${n.id}" aria-pressed="${!!hist}">Geçmiş (${n.historyCount})</button>` : ''}
             <button class="btn small ghost danger-text" data-nact="del" data-nid="${n.id}">Sil</button>
           </div>
         </div>
-        ${n.archived ? `<div class="nr-banner">Bu not ${n.archivedBy === 'curator' ? 'not düzenleyici tarafından ' : ''}${n.mergedInto ? `<button class="linkish" data-nact="sel" data-nid="${n.mergedInto}">#${n.mergedInto}</button> notuyla birleştirildi` : 'arşive alındı'}${n.archivedAt ? ` (${esc(timeAgo(n.archivedAt))})` : ''}. Silinmedi; arşivden çıkarırsan yeniden listede görünür.</div>` : ''}
         ${hist ? this.histHtml(hist, nameOf) : ''}
         <div class="nr-body${this.srcView ? ' nr-src' : ' md'}">${!n.body ? '<p class="note">İçerik yok.</p>' : this.srcView ? this.linesHtml(n.body) : noteMd(n.body)}</div>
         <div class="nr-foot"><span class="note">Bildirim:</span>${n.to.length ? chips : '<span class="note">kimseye bildirilmedi</span>'}</div>`;
@@ -1657,13 +1625,6 @@ const WorkView = {
         ${sel ? `<div class="nh-prev md">${sel.body ? noteMd(sel.body) : '<p class="note">İçerik yok.</p>'}</div>
           <div class="actions"><button class="btn small primary" data-nact="hrestore" data-hi="${sel.index}">Bu sürüme dön</button></div>` : '<p class="note">İçeriğini görmek için bir sürüm seç.</p>'}
       </div>`;
-  },
-
-  // Arşiv geçişi (not listesinin altında).
-  renderNotesFoot(archived) {
-    const el = $('#notes-foot');
-    if (!el) return;
-    el.innerHTML = archived ? `<button class="linkish" data-nact="arch">${this.showArchived ? '← Notlara dön' : `Arşiv (${archived})`}</button>` : '';
   },
 
   async openHistory(id) {

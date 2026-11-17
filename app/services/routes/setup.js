@@ -65,7 +65,7 @@ route('POST', '/api/setup/optimize', async (req) => {
   const last = groups[groups.length - 1];
   let recent = null;
   if (last) {
-    const n = notes.load(last.id).notes.filter((x) => !x.archived);
+    const n = notes.load(last.id).notes;
     const cards = boards.load(last.id).cards;
     recent = {
       grup: last.name,
