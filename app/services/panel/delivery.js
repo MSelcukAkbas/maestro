@@ -2,7 +2,7 @@
 // (boardDelivery) ya da boştaysa terminaline yapıştırarak (boardIdleTick).
 const { discovery } = require('../../agent');
 const {
-  hookState, manager, boards, notes, requests, ops, sharedConfigDir, findSession, sessionStatus, pasteTo,
+  hookState, manager, boards, notes, requests, ops, sharedConfigDir, findSession, sessionStatus, runningLead, pasteTo,
 } = require('./context');
 const store = require('../core/store');
 

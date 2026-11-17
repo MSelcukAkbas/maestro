@@ -556,3 +556,23 @@ test('web/core timeStats: "Sen uzaktaydın" grubun süresine kırpılır (ortak 
   assert.strictEqual(ts.span, 5 * H);
   assert.strictEqual(ts.userAway, 2 * H);
 });
+
+test('iletim: bekçinin şefe bilgi notu şefin istem hook\'unda iletilir (runningLead import edilmiş)', () => {
+  const script = `
+    const store = require('./services/core/store');
+    store.saveGroups([{ id: 'g1', sessions: [{ id: 's-sef', name: 'sef', roleId: 'sef' }, { id: 's-c', name: 'c', roleId: 'coder' }] }]);
+    const ctx = require('./services/panel/context');
+    const { boardDelivery } = require('./services/panel/delivery');
+    ctx.manager.has = () => true;
+    ctx.ops.tell('g1', 'hesap taşındı');
+    const hook = (sid) => boardDelivery({ session_id: sid, hook_event_name: 'UserPromptSubmit' });
+    const other = hook('s-c');
+    const lead = hook('s-sef');
+    process.stdout.write(JSON.stringify({ other, lead }));
+    process.exit(0);`;
+  const r = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, env: { ...process.env, MAESTRO_DATA: tmp('delivery-data') }, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const o = JSON.parse(r.stdout);
+  assert.strictEqual(o.other, null);
+  assert.match(o.lead.hookSpecificOutput.additionalContext, /hesap taşındı/);
+});
