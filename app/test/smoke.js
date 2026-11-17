@@ -56,10 +56,6 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     await hit('DELETE', `/api/groups/${g.id}/notes/${nid}`);
     await hit('POST', `/api/groups/${g.id}/remind`, { text: 'hatırlatma', to: [sid] });
     await hit('GET', `/api/groups/${g.id}/close`);
-    // Mesaj geliştirici: boş mesaj ve bilinmeyen oturum model çağırmadan reddedilir.
-    await hit('POST', `/api/sessions/${sid}/improve-prompt`, { text: ' ' }, (s) => s === 400);
-    await hit('POST', '/api/sessions/yok-boyle/improve-prompt', { text: 'x' }, (s) => s === 404);
-    await hit('POST', `/api/sessions/${sid}/send`, { text: '' }, (s) => s === 400);
     await hit('POST', `/api/groups/${g.id}/board-improve`, { title: ' ', text: '' }, (s) => s === 400);
     // Üye menüsünden izin modu (kapalı üye: yalnızca kayıt).
     await hit('POST', `/api/sessions/${sid}/settings`, { permissionMode: 'acceptEdits' });

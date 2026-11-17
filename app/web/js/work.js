@@ -1920,7 +1920,7 @@ const WorkView = {
         const el = document.createElement('section');
         el.className = s.roleId === 'sef' ? 'pane lead' : 'pane';
         el.dataset.sid = s.id;
-        el.innerHTML = `<div class="pane-head"><span class="dot"></span><span class="nm"></span><span class="st"></span><button class="tab-more pane-more" data-menu="${esc(s.id)}" aria-haspopup="dialog" aria-label="${esc(s.roleLabel)} · ayrıntılar ve işlemler" title="Ayrıntılar ve işlemler">⋯</button></div><div class="pane-body"></div><button type="button" class="pane-imp" aria-label="Mesajı geliştir" title="Mesajı geliştir" hidden>✨</button>`;
+        el.innerHTML = `<div class="pane-head"><span class="dot"></span><span class="nm"></span><span class="st"></span><button class="tab-more pane-more" data-menu="${esc(s.id)}" aria-haspopup="dialog" aria-label="${esc(s.roleLabel)} · ayrıntılar ve işlemler" title="Ayrıntılar ve işlemler">⋯</button></div><div class="pane-body"></div>`;
         terms.appendChild(el);
         pane = { el, term: null };
         this.panes.set(s.id, pane);
@@ -1932,7 +1932,6 @@ const WorkView = {
       pane.el.classList.toggle('selected', s.id === this.selected);
       pane.el.classList.toggle('waiting', s.running && s.status === 'waiting');
       pane.el.hidden = this.layout === 'tek' && s.id !== this.selected;
-      pane.el.querySelector('.pane-imp').hidden = !s.running;
       const visible = !pane.el.hidden && this.view === 'terms';
       // Gizliyken çıkan çıktı sonrası gösterilen terminal yeniden çizilir.
       if (visible && !pane.visible) pane.refresh = true;
