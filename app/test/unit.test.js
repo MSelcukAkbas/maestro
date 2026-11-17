@@ -463,49 +463,6 @@ test('mesaj geliştirici: kart modunda başlık zorunlu, kart istemi göreve ekl
   assert.ok(require('../services/core/prompts').tool('prompt-gelistirici').text('kart.md').includes('baslik'));
 });
 
-test('Meter saatlik geçmiş: üye başına birim sırası, kota serisi, kalıcılık ve 7 gün sınırı', () => {
-  const { Meter } = require('../services/watch/meter');
-  const dir = tmp('meterhist');
-  const HOUR = 3600 * 1000;
-  const t0 = 1000 * HOUR;
-  const m = new Meter(dir, dir);
-  m.addUsage({ id: 'a', name: 'küçük', accountId: 'x' }, { sonnet: { in: 1000, out: 1000, cw: 0, cr: 0 } }, t0);
-  m.addUsage({ id: 'b', name: 'büyük', accountId: 'x' }, { sonnet: { in: 1000, out: 100000, cw: 0, cr: 0 } }, t0 + 60000);
-  m.addUsage({ id: 'b', name: 'büyük', accountId: 'x' }, { sonnet: { in: 0, out: 1000, cw: 0, cr: 0 } }, t0 + 2 * HOUR);
-  m.addSeries({ accountId: 'x', five: { used: 10 }, week: { used: 20 } }, t0);
-  m.addSeries({ accountId: 'x', five: { used: 12 }, week: { used: 21 } }, t0 + 1000);
-  const h = m.history(24, t0 + 3 * HOUR);
-  assert.deepStrictEqual(h.members.map((e) => e.sid), ['b', 'a']);
-  assert.strictEqual(h.series.length, 1);
-  assert.strictEqual(h.series[0].five, 12);
-  assert.deepStrictEqual(m.history(1, t0 + 3 * HOUR).members.map((e) => e.sid), ['b']);
-  m.save();
-  const again = new Meter(dir, dir);
-  assert.strictEqual(again.history(24, t0 + 3 * HOUR).members.length, 2);
-  again.pruneHistory(t0 + 8 * 24 * HOUR);
-  assert.strictEqual(again.usage.length, 0);
-});
-
-test('Meter saatlik geçmiş: kısmi ilk saat oransal sayılır, kota olmadan da yazılır ve kapanışta zorla yazılır', () => {
-  const { Meter } = require('../services/watch/meter');
-  const dir = tmp('meterhist2');
-  const HOUR = 3600 * 1000;
-  const t0 = 1000 * HOUR;
-  const m = new Meter(dir, dir);
-  m.addUsage({ id: 'a', name: 'a', accountId: 'x' }, { sonnet: { in: 0, out: 100000, cw: 0, cr: 0 } }, t0);
-  // Pencere saatin ortasında başlar: o saatin yarısı sayılır.
-  const half = m.history(1, t0 + HOUR + HOUR / 2).members[0];
-  assert.strictEqual(Math.round(half.tokens), 50000);
-  m.persistHistory(t0 + 60000);
-  assert.ok(fs.existsSync(path.join(dir, 'meter.json')));
-  fs.unlinkSync(path.join(dir, 'meter.json'));
-  m.addUsage({ id: 'a', name: 'a', accountId: 'x' }, { sonnet: { in: 1, out: 1, cw: 0, cr: 0 } }, t0 + 120000);
-  m.persistHistory(t0 + 120000);
-  assert.ok(!fs.existsSync(path.join(dir, 'meter.json')));
-  m.persistHistory(t0 + 120000, true);
-  assert.ok(fs.existsSync(path.join(dir, 'meter.json')));
-});
-
 test('ayrım: services/ ajana yalnızca agent/index.js üzerinden erişir, agent/ services/e hiç bağlanmaz', () => {
   const walk = (d, out = []) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {

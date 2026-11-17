@@ -23,7 +23,7 @@ route('POST', '/api/shutdown', async () => {
   return { ok: true };
 });
 
-route('GET', '/api/meter', async () => ({ ...meter.snapshot(settings.accounts), ledger: ledger.view() }));
+route('GET', '/api/meter', async () => ({ ...meter.snapshot(), ledger: ledger.view() }));
 // Bekçi: g verilirse yalnızca o grubun bulguları, adayları, kayıtları ve işlemleri; ayar bütün gruplar için tektir.
 route('GET', '/api/watch', async (req) => {
   const gid = new URL(req.url, 'http://x').searchParams.get('g');

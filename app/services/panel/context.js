@@ -276,7 +276,6 @@ function shutdown(withAgent = false) {
     }
     if (timeline.record(USER_TL, 'user', 'off')) timeline.save(USER_TL);
     store.writeJson('events.json', events);
-    meter.persistHistory(Date.now(), true);
   } catch {}
   if (withAgent) manager.shutdownAgent();
   setTimeout(() => process.exit(0), withAgent ? 800 : 300);
