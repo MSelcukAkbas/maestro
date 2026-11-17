@@ -137,11 +137,15 @@ const SetupView = {
               }).join('')}</div>`;
   },
 
-  // Rolün varsayılan olarak aldığı yetenekler (services/caps.js roleKeys ile aynı kural); anlık rol yalnızca globalleri alır.
+  // Rolün varsayılan olarak aldığı yetenekler (services/caps.js roleKeys ile aynı kural): rolün işaretledikleri ve
+  // proje skill'leri; anlık rol yalnızca proje skill'lerini alır.
   capDefault(row, key) {
     const c = this.capsData;
     if (!c) return false;
-    if (/^(plugin|skill|mcp):/.test(key)) return !(c.globalOff[key] || []).includes(row.roleId);
+    if (/^(plugin|skill|mcp):/.test(key)) {
+      const x = (c.inventory || []).find((i) => i.key === key);
+      return !!(x && x.kind === 'project') || (c.globalOn[key] || []).includes(row.roleId);
+    }
     if (row.roleId === 'custom') return false;
     const m = (c.skills || []).find((x) => `pskill:${x.name}` === key);
     return !!(m && m.roles.includes(row.roleId));
