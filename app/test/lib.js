@@ -21,6 +21,11 @@ function makeDataDir(name = 'panel-test') {
     const src = path.join(ROOT, 'data', f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dir, f));
   }
+  // Depo izinli klasörlerin dışında olabilir (taşındıysa); test kopyasında deponun üstü izinli olsun.
+  const sf = path.join(dir, 'settings.json');
+  const st = fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : {};
+  st.allowedDirs = [...(st.allowedDirs || []), path.dirname(REPO)];
+  fs.writeFileSync(sf, JSON.stringify(st, null, 2));
   const pf = path.join(dir, 'projects.json');
   const projects = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')) : [];
   if (!projects.some((p) => path.resolve(p.path) === path.resolve(REPO))) {
