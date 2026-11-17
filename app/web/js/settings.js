@@ -432,7 +432,7 @@ const SettingsView = {
           </div>`;
     }).join('');
     return `
-        <p class="note">Hesaplarda kurulu yetenekler varsayılan kapalı, rol işaretlerse açık (proje skill'leri hariç). Değişiklik yeni açılan ya da yenilenen oturumda geçerli olur. ${measured ? `Çağrı sayıları bu rolün ${measured} oturumundan (skill çağrıları, /komutlar ve MCP araçları).` : use && use.keys ? 'Bu rolle henüz ölçülmüş oturum yok; kullanım sayıları ilk oturumlardan sonra görünür.' : ''} Diğer rollerle birlikte görmek için <a href="#/ayarlar/yetenekler" data-act="tab" data-tab="yetenekler">Yetenekler</a>.</p>
+        <p class="note">Hesaplarda kurulu yetenekler varsayılan kapalı, rol işaretlerse açık (proje skill'leri hariç). Değişiklik yeni açılan ya da yenilenen oturumda geçerli olur. ${measured ? `Çağrı sayıları bu rolün ${measured} oturumundan (skill çağrıları, /komutlar ve MCP araçları).` : use && use.keys ? 'Bu rolle henüz ölçülmüş oturum yok; kullanım sayıları ilk oturumlardan sonra görünür.' : ''}</p>
         ${card('Panel skill\'leri', panel, 'Panelle gelen (depodaki skills/); yalnızca işaretli rollere verilir.')}
         ${card('Hesaplarda kurulu olanlar', global, 'Varsayılan kapalı; yalnızca işaretlediğin bu rolün oturumlarında açılır. Hesap ayarların değişmez.')}
         ${seen}`;
