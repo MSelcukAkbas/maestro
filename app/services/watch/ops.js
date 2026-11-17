@@ -56,7 +56,7 @@ const DEVIR_TOOL = {
 class Ops {
   // deps: member(sid) -> { group, session } | null, state(sid) -> { status, live, ended, error, lastInputAt },
   // info(sid) -> meter.sessionInfo, lastText(sid) -> üyenin son mesajı, delivering(sid) -> başka bir iletim bekliyor mu, paste(sid, text, activity),
-  // switchAccount(sid, accountId), renew(sid, note, accountId) -> yeni oturum kimliği, event(text), log(entry)
+  // switchAccount(sid, accountId), renew(sid, note, accountId) -> yeni oturum kimliği, event(text, gid, ek alanlar), log(entry) (ikisi de bekçinin karar geçmişine, events.json)
   constructor(deps) {
     this.d = deps;
     this.ops = new Map();
@@ -119,15 +119,13 @@ class Ops {
     this.ops.delete(op.sid);
     this.hold(op.sid, COOLDOWN, now);
     this.tell(op.gid, text);
-    this.d.event(text, op.gid);
-    this.d.log({ gid: op.gid, key: `op:${op.sid}`, level: 'normal', text: `tamamlandı: ${text}` });
+    this.d.event(text, op.gid, { key: `op:${op.sid}`, level: 'normal', kind: 'tamamlandı' });
   }
 
   fail(op, text, now, wait = COOLDOWN) {
     this.ops.delete(op.sid);
     this.hold(op.sid, wait, now);
-    this.d.event(text, op.gid);
-    this.d.log({ gid: op.gid, key: `op:${op.sid}`, level: 'yüksek', text: `olmadı: ${text}` });
+    this.d.event(text, op.gid, { key: `op:${op.sid}`, level: 'yüksek', kind: 'olmadı' });
   }
 
   // Üye terminaline yazılabilir mi: Claude açık, son turu hatasız (taşımada hata serbest: kota dolunca tur hatayla
@@ -224,8 +222,7 @@ class Ops {
           this.hold(op.newSid, COOLDOWN, now);
           const text = `${name}: ${op.force ? 'kullanıcının isteğiyle' : `bağlamı ${k(op.ctxBefore)} olduğu için`} devir notuyla sıfır bağlamla yeniden açıldı${op.accountId && op.accountId !== op.fromAccount ? ` (${op.accountId} hesabında)` : ''}; adı ve rolü aynı, ona aynı adla yazmaya devam et`;
           this.tell(op.gid, text);
-          this.d.event(text, op.gid);
-          this.d.log({ gid: op.gid, key: `op:${op.sid}`, level: 'normal', text: `tamamlandı: ${text}` });
+          this.d.event(text, op.gid, { key: `op:${op.sid}`, level: 'normal', kind: 'tamamlandı' });
         } else if (now - op.at > START_WAIT) {
           this.fail(op, `${name}: yeni oturum açıldı ama 3 dakikadır ilk turunu yapmadı; terminaline bak.`, now);
         }

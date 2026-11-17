@@ -99,6 +99,7 @@ const PORT = Number(process.env.TEST_PANEL_PORT) || 7799;
     await hit('POST', `/api/groups/${g.id}/archive`, { archived: false });
     await hit('POST', '/api/requests/999999/approve', {});
     await hit('POST', '/api/watch/ops/yok/cancel');
+    if (!Array.isArray((await hit('GET', '/api/watch')).log)) fails.push('GET /api/watch → karar geçmişi (log) dizi değil');
 
     // Rol sayfasının yetenek kullanım sayıları.
     const cu = await hit('GET', '/api/roles/review/cap-usage');

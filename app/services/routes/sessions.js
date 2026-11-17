@@ -4,7 +4,7 @@ const store = require('../core/store');
 const prompts = require('../core/prompts');
 const { KIND_TEXT, describe: describeRequest } = require('../team/team');
 const {
-  settings, manager, requests, watch, ops, HttpError, cleanText, findSession, pushEvent, runningLead, pasteTo, whenStopped,
+  settings, manager, requests, ops, HttpError, cleanText, findSession, pushEvent, runningLead, pasteTo, whenStopped,
 } = require('../panel/context');
 const {
   switchAccount, changeSettings, cancelSettings, launchSession, renewSession, openInWindowsTerminal,
@@ -112,7 +112,7 @@ route('POST', '/api/sessions/([\\w-]+)/renew', async (req, m) => {
   if (!ops.add({ sid: session.id, gid: group.id, kind: 'renew', accountId: null, why: 'kullanıcı istedi', by: 'kullanıcı', force: true })) {
     throw new HttpError(409, 'Bu üyede süren bir işlem var (devir notu yazıyor ya da yeni oturum açılıyor).');
   }
-  watch.note({ gid: group.id, key: `op:${session.id}`, level: 'normal', text: `karar: ${session.name}: kullanıcının isteğiyle devir notu yazdırıp sıfır context ile yeniden açılacak (karar: kullanıcı)` });
+  pushEvent(`${session.name}: kullanıcının isteğiyle devir notu yazdırıp sıfır context ile yeniden açılacak (karar: kullanıcı)`, 'bekci', group.id, { key: `op:${session.id}`, level: 'normal', kind: 'karar' });
   return { ok: true, handoff: true };
 });
 
@@ -120,6 +120,6 @@ route('POST', '/api/watch/ops/([\\w-]+)/cancel', async (req, m) => {
   const found = findSession(store.loadGroups(), m[1]);
   const r = ops.cancel(m[1]);
   if (!r.ok) throw new HttpError(409, r.error);
-  watch.note({ gid: found ? found.group.id : null, key: `op:${m[1]}`, level: 'normal', text: `iptal: ${found ? found.session.name : m[1]}: kullanıcı işlemi iptal etti; bu üyeye 1 saat hamle önerilmez.` });
+  pushEvent(`${found ? found.session.name : m[1]}: kullanıcı işlemi iptal etti; bu üyeye 1 saat hamle önerilmez.`, 'bekci', found ? found.group.id : null, { key: `op:${m[1]}`, level: 'normal', kind: 'iptal' });
   return { ok: true };
 });

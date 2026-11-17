@@ -87,7 +87,7 @@ Tekrarlanan kod ve dağınık kayıt ölçüm hatası ürettiği için parçalar
 - **Konuşma kaydı yalnızca `transcript.js`** üzerinden okunur. Üye görüntüsü `memberSnapshot` bekçi ve `ekip_durumu` için ortaktır.
 - **Çalışan üyenin ayar değişikliği `pending.js` kuyruğuna** gider (kullanıcı menüsü, şef `uye_ayar_degistir` / `uye_yetenek_degistir`). `ready()`: üye boşta olmalı; model değişiminde ayrıca önbellek soğuk olmalı (effort 5.5 modellerde önbelleği korur). Uygulama = durdur + resume + yeni `--model/--effort`. "Şimdi uygula" `now:true`.
 - **Açılış doğrulaması `driftOf`**: istenen model/effort/kapalı skill, jsonl'de gerçekleşenle karşılaştırılır → arayüzde "ayar uyuşmuyor" rozeti. "Uygulandı" demek için bu kanıt kullanılır.
-- **Olaylar kalıcı** (`pushEvent` → events.json); bildirim kutusu buradan beslenir.
+- **Olaylar kalıcı** (`pushEvent` → events.json, son 300); bildirim kutusu buradan beslenir. Bekçinin karar geçmişi de buradadır (`source:'bekci'` + `key`, `level`, `kind`, `lead`; `GET /api/watch` `log`); ayrı `watch.json` yazılmaz, eskisi okunmaz.
 - Maliyet hesabı yalnızca `watch.js`'te (`costs`, `renewCost`): `meter.js` `RATIOS` sabitleri ve `PRICE_IN` ile birim (≈ API eşdeğeri $) cinsinden; kota yüzdesine çevrilmez.
 
 ## Değişmez kurallar ve kullanıcı kararları

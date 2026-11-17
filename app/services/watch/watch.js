@@ -2,10 +2,7 @@
 // hesap taşıma, yenileme) aday olarak çıkarır; kural varsayılanını panel uygular (watch/ops.js). Şefe yalnızca proje kararı gerektiren durumlar yazılır: kritik (iş yarıda
 // kalabilir) hemen, yüksek olanlar aralıklı tek mesajda. Aynı bulgu tekrar gönderilmez; seviyesi yükselirse ya da uzun
 // süre sürerse yeniden hatırlatılır.
-const fs = require('fs');
-const path = require('path');
 const prompts = require('../core/prompts');
-const { writeJsonAt } = require('../core/store');
 const { PRICE_IN, RATIOS } = require('./meter');
 const { quotaLeft } = require('../core/accounts');
 
@@ -57,11 +54,7 @@ const k = (n) => `${Math.round(n / 1000)}k`;
 const mins = (ms) => (ms < 90 * 60 * 1000 ? `${Math.max(1, Math.round(ms / 60000))} dk` : `${(ms / 3600000).toFixed(1)} sa`);
 
 class Watch {
-  constructor(dataDir) {
-    this.file = path.join(dataDir, 'watch.json');
-    let d = {};
-    try { d = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch {}
-    this.log = Array.isArray(d.log) ? d.log : [];
+  constructor() {
     // grup -> anahtar -> { level, sentAt, text }
     this.active = new Map();
     this.queue = new Map();
@@ -71,10 +64,6 @@ class Watch {
     // hesap:pencere -> tükenme tahmininin ilk görüldüğü kota ölçümü (fetchedAt). Tek ölçümdeki ani harcama (ör. bekçinin
     // kendi compact'ları) taşıma sebebi olmasın diye tahmin ancak farklı bir ölçümde de tutarsa hamleye dönüşür.
     this.runSeen = new Map();
-  }
-
-  save() {
-    writeJsonAt(this.file, { log: this.log });
   }
 
   // Tahmini maliyetler (birim). compact eski hesaba, taşıma yeni hesaba yazılır; perTurn: compact sonrası her turun
@@ -252,16 +241,17 @@ class Watch {
     return out;
   }
 
-  // Bulguları ayıklar; { sends: şefe gidecek mesajlar [{ gid, lead, level, text, held }], cands: hamle adayları } döner.
+  // Bulguları ayıklar; { sends: şefe gidecek mesajlar [{ gid, lead, level, text, held }], cands: hamle adayları,
+  // found: şefe gidecek yeni ya da yeniden hatırlatılan bulgular [{ gid, key, level, text }] (panel karar geçmişine yazar) } döner.
   // held: şef şu an mesaj alamadığı için bekletilen yeni kritik bulgu (yalnızca arayüze bildirim olarak gösterilir).
   // Şefe yalnızca proje kararı gerektiren bulgular gider; diğerleri kayda geçer, hamleleri panel yapar.
   tick(input, now = Date.now()) {
     const cfg = input.cfg;
-    if (!cfg.enabled) return { sends: [], cands: [] };
+    if (!cfg.enabled) return { sends: [], cands: [], found: [] };
     const all = this.evaluate(input, now);
     const sends = [];
     const cands = [];
-    let logged = false;
+    const found = [];
     for (const { group, lead } of input.groups) {
       const { findings, cands: gc } = all.get(group.id) || { findings: [], cands: [] };
       cands.push(...gc);
@@ -281,9 +271,8 @@ class Watch {
         const fresh = !prev || LEVELS[f.level] > LEVELS[prev.level] || (now - prev.sentAt > REMIND_AFTER && f.level !== 'normal');
         if (!fresh) continue;
         act.set(f.key, { level: f.level, sentAt: now });
-        this.log.push({ ts: now, gid: group.id, level: f.level, key: f.key, text: f.text, lead: !!f.lead });
-        logged = true;
         if (!f.lead) continue;
+        found.push({ gid: group.id, ...f });
         q.set(f.key, f);
         if (f.level === 'kritik') newCritical.push(f);
       }
@@ -306,25 +295,13 @@ class Watch {
       q.clear();
       this.lastBatch.set(group.id, now);
     }
-    if (logged) {
-      if (this.log.length > 300) this.log = this.log.slice(-300);
-      this.save();
-    }
-    return { sends, cands };
-  }
-
-  // Hamle kararlarının ve sonuçlarının kaydı (karar geçmişi).
-  note(entry, now = Date.now()) {
-    this.log.push({ ts: now, ...entry });
-    if (this.log.length > 300) this.log = this.log.slice(-300);
-    this.save();
+    return { sends, cands, found };
   }
 
   snapshot(gid) {
     return {
       findings: gid ? this.current.get(gid) || [] : Object.fromEntries(this.current),
       cands: gid ? this.cands.get(gid) || [] : Object.fromEntries(this.cands),
-      log: gid ? this.log.filter((x) => x.gid === gid) : this.log,
     };
   }
 }

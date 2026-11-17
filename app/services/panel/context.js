@@ -43,7 +43,7 @@ const notes = new Notes(store.DATA_DIR);
 const requests = new Requests(store.DATA_DIR);
 const timeline = new Timeline(store.DATA_DIR);
 const meter = new Meter();
-const watch = new Watch(store.DATA_DIR);
+const watch = new Watch();
 const presence = new Presence(store.DATA_DIR);
 const ledger = new Ledger(store.DATA_DIR);
 // Oturum açılırken istenen model / effort / kapalı skill'ler; oturum kaydındaki gerçekleşenle karşılaştırılır (launchDrift).
@@ -77,8 +77,8 @@ const ops = new Ops({
   // Açılış katmanı bu bağlamı kullandığı için çağrı anında yüklenir (döngüsel require olmasın).
   switchAccount: (sid, accountId) => require('./launch').switchAccount(sid, accountId),
   renew: (sid, note, accountId) => require('./launch').renewSession(sid, note, accountId),
-  event: (text, gid) => pushEvent(text.slice(0, 300), 'bekci', gid),
-  log: (entry) => watch.note(entry),
+  event: (text, gid, extra) => pushEvent(text.slice(0, 300), 'bekci', gid, extra),
+  log: ({ gid, text, ...extra }) => pushEvent(text.slice(0, 300), 'bekci', gid, extra),
 });
 
 // ---------- yardımcılar ----------
@@ -135,13 +135,14 @@ function sessionStatus(s, live) {
 
 // Panelin kendiliğinden yaptığı işler (ör. hesap rotasyonu, bekçinin hamleleri) arayüzün bildirim kutusuna düşer.
 // source: bildirimi üreten (panel, bekci; ileride başka yardımcılar). data/events.json'da saklanır; panel yeniden
-// başlayınca bildirim geçmişi kaybolmaz.
-const EVENTS_KEEP = 100;
+// başlayınca bildirim geçmişi kaybolmaz. extra: bekçinin karar geçmişi alanları (key: op:<sid> ya da bulgu anahtarı,
+// level, kind: karar | tamamlandı | olmadı | iptal, lead: şefe yazılan bulgu).
+const EVENTS_KEEP = 300;
 const events = store.readJson('events.json', []).slice(-EVENTS_KEEP);
 let eventSeq = events.reduce((n, e) => Math.max(n, e.id || 0), 0);
 let eventsTimer = null;
-function pushEvent(text, source = 'panel', gid = null) {
-  events.push({ id: ++eventSeq, ts: Date.now(), text, source, gid });
+function pushEvent(text, source = 'panel', gid = null, extra = null) {
+  events.push({ id: ++eventSeq, ts: Date.now(), text, source, gid, ...extra });
   if (events.length > EVENTS_KEEP) events.shift();
   console.log(`[panel] ${source === 'bekci' ? 'Bekçi: ' : ''}${text}`);
   if (!eventsTimer) {

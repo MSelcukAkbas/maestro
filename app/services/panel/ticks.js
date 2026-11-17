@@ -77,14 +77,14 @@ function applyDecisions(cands, cfg) {
     if (!ops.free(cand.sid)) continue;
     const opt = cand.options.find((o) => o.id === cand.def);
     const text = `${cand.name}: ${cand.why} → ${opt.text} (karar: kural)`;
-    watch.note({ gid: cand.gid, key: `op:${cand.sid}`, level: 'normal', text: `karar: ${text}` });
+    const log = { key: `op:${cand.sid}`, level: 'normal', kind: 'karar' };
     if (!cfg.act) {
       ops.hold(cand.sid, HOLD_SUGGEST);
-      pushEvent(`Öneri: ${text}`.slice(0, 300), 'bekci', cand.gid);
+      pushEvent(`Öneri: ${text}`.slice(0, 300), 'bekci', cand.gid, log);
       continue;
     }
     if (ops.add({ sid: cand.sid, gid: cand.gid, kind: opt.kind, accountId: opt.accountId || null, then: opt.then || null, why: cand.why, by: 'kural' })) {
-      pushEvent(text.slice(0, 300), 'bekci', cand.gid);
+      pushEvent(text.slice(0, 300), 'bekci', cand.gid, log);
     }
   }
 }
@@ -109,11 +109,13 @@ function watchTick() {
       return !project || trustsDir(accountId, project.path);
     },
   };
-  const { sends, cands } = watch.tick(input);
+  const { sends, cands, found } = watch.tick(input);
+  // Şefe yazılacak (proje kararı gerektiren) yeni bulgular karar geçmişine ve bildirim kutusuna düşer.
+  for (const f of found) pushEvent(f.text.slice(0, 300), 'bekci', f.gid, { key: f.key, level: f.level, lead: true });
   for (const m of sends) {
     const g = groups.find((x) => x.id === m.gid);
     if (m.held) pushEvent(`${g ? g.name : m.gid} (şef şu an mesaj alamıyor): ${m.text}`.slice(0, 300), 'bekci', m.gid);
-    else if (pasteTo(m.lead, m.text) && m.level === 'kritik') pushEvent(`Şefe yazıldı (${m.lead.name}): ${m.text.split('\n')[1] || ''}`.slice(0, 300), 'bekci', m.gid);
+    else pasteTo(m.lead, m.text);
   }
   applyDecisions(cands, cfg);
 }

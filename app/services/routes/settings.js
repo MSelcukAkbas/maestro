@@ -6,7 +6,7 @@ const store = require('../core/store');
 const prompts = require('../core/prompts');
 const { MODELS, EFFORTS, PERMISSION_MODES } = require('../core/options');
 const {
-  PORT, settings, replaceSettings, rotateToken, caps, meter, watch, ledger, ops, HttpError, cleanText, cachedQuota,
+  PORT, settings, replaceSettings, rotateToken, caps, meter, watch, events, ledger, ops, HttpError, cleanText, cachedQuota,
   watchCfg, shutdown,
 } = require('../panel/context');
 const { STARTUP_LINK, setAutostart } = require('../panel/state');
@@ -31,6 +31,8 @@ route('GET', '/api/watch', async (req) => {
   if (gid && !g) throw new HttpError(404, 'Grup bulunamadı.');
   return {
     ...watch.snapshot(gid),
+    // Karar geçmişi: bekçinin events.json'daki kayıtları.
+    log: events.filter((e) => e.source === 'bekci' && e.key && (!gid || e.gid === gid)),
     ops: ops.list().filter((o) => !gid || o.gid === gid),
     settings: watchCfg(),
   };

@@ -25,10 +25,9 @@ function when(ts) {
   const today = new Date().toDateString() === d.toDateString();
   return `${today ? '' : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} `}${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-// Karar geçmişi kaydının türü, metnin önekinden.
+// Karar geçmişi kaydının türü (bekçi olayının kind alanı).
 function logKind(x) {
-  const m = /^(karar|tamamlandı|olmadı|iptal):/.exec(x.text);
-  return m ? { karar: ['karar', 'idle'], 'tamamlandı': ['yapıldı', 'busy'], 'olmadı': ['olmadı', 'danger'], iptal: ['iptal', ''] }[m[1]] : ['kayıt', ''];
+  return { karar: ['karar', 'idle'], 'tamamlandı': ['yapıldı', 'busy'], 'olmadı': ['olmadı', 'danger'], iptal: ['iptal', ''] }[x.kind] || ['kayıt', ''];
 }
 // Geçerli bekçi ayarı (açık / hamle düğmeleri); bütün gruplar için tektir. Eşikler arayüzde yok, sunucudaki ayarda kalır.
 const WATCH_DEFAULTS = { enabled: true, act: true };
@@ -110,7 +109,7 @@ const Bekci = {
           <div class="bk-stats">
             ${stat('Durum', cfg.enabled ? 'Açık' : 'Kapalı', esc(bekciModeText(cfg)))}
             ${stat('Süren işlem', ops.length, ops.length ? esc(ops.map((o) => OP_TEXT[o.kind]).join(', ')) : 'yok')}
-            ${stat('Son 24 saatte yapılan', day.filter((x) => x.text.startsWith('tamamlandı:')).length, `${day.filter((x) => x.text.startsWith('olmadı:')).length} olmadı`)}
+            ${stat('Son 24 saatte yapılan', day.filter((x) => x.kind === 'tamamlandı').length, `${day.filter((x) => x.kind === 'olmadı').length} olmadı`)}
             ${stat('Şefe yazılan (24 sa)', day.filter((x) => x.lead).length, 'yalnızca proje kararı gerektirenler')}
           </div>
 
@@ -148,7 +147,7 @@ const Bekci = {
             <div class="section-head"><h2>Karar geçmişi</h2><span class="count">son ${history.length} kayıt</span></div>
             ${history.length ? `<div class="card bk-list">${history.map((x) => {
             const [label, cls] = logKind(x);
-            return `<div class="bk-item"><div class="bk-line"><span class="badge ${cls}">${esc(label)}</span><span class="note">${esc(when(x.ts))}</span></div><div>${esc(x.text.replace(/^(karar|tamamlandı|olmadı|iptal): /, ''))}</div></div>`;
+            return `<div class="bk-item"><div class="bk-line"><span class="badge ${cls}">${esc(label)}</span><span class="note">${esc(when(x.ts))}</span></div><div>${esc(x.text)}</div></div>`;
           }).join('')}</div>` : '<div class="empty">Henüz karar yok.</div>'}
           </section>
 
