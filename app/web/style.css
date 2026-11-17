@@ -85,7 +85,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .badge.idle { background: var(--info-soft); color: var(--info); border-color: transparent; }
 .badge.danger { color: var(--danger); border-color: var(--danger-line); cursor: help; }
 .act-line { font-family: var(--mono); font-size: 10px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 252px; min-width: 0; }
-.badge.hint { background: var(--warn-soft); color: var(--warn-text); border-color: transparent; cursor: help; }
 .badge.acc-blue { border-color: #2f4a78; background: #16233a; color: #8dbbff; }
 .badge.acc-amber { border-color: #6b5326; background: #2a2113; color: #f0c47a; }
 .badge.acc-violet { border-color: #54407f; background: #231a38; color: #c9acff; }

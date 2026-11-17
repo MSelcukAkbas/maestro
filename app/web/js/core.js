@@ -288,29 +288,6 @@ function groupTotals(g) {
   return t;
 }
 
-// Model önerisi: rolün varsayılan modeli farklıysa ya da pahalı model harcamanın büyük kısmını
-// yardımcı bir rolde yiyorsa. Kesin fiyat hesabı değil, yön gösterir.
-const CHEAP_ROLES = ['arastirma', 'review', 'avukat', 'debug', 'kalite', 'test', 'guvenlik', 'dokuman'];
-function modelHint(s, g) {
-  const st = s.stats;
-  const fam = st && familyOf(st.model);
-  if (!fam) return '';
-  const role = state.settings.roles.find((r) => r.id === s.roleId);
-  if (role && role.model && role.model !== fam) {
-    return `Bu rolün varsayılan modeli ${role.model}; oturum ${fam} kullanıyor. Rolün işi daha ucuz modelle yapılabilir.`;
-  }
-  if (fam === 'opus' && CHEAP_ROLES.includes(s.roleId) && g) {
-    const total = groupTotals(g).cost;
-    const share = total > 0 ? st.costUSD / total : 0;
-    if (share >= 0.35 && st.costUSD >= 0.2) {
-      return `Grup harcamasının %${Math.round(share * 100)}'i bu oturumda ve Opus kullanıyor. ${s.roleLabel} için Sonnet ya da Haiku çoğu zaman yeterli.`;
-    }
-  }
-  return '';
-}
-
-const hintBadge = (text) => (text ? `<span class="badge hint" title="${esc(text)}">öneri</span>` : '');
-
 // Kota bir kez çekilip kısa süre saklanır; Kurulum ve üye ekleme ekranları aynı sonucu kullanır.
 let quotaCache = null;
 async function getQuota(force) {
@@ -345,31 +322,10 @@ function setServer(ok, authFail) {
   dot.setAttribute('aria-label', label);
 }
 
-const FAM_TEXT = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
-
-// Kullanıcının son mesajı (hangi oturum, hangi model) ve panelle son teması; ayrıntı üstüne gelince.
-function setPresence() {
-  const pill = $('#presence-pill');
-  const p = state.presence || {};
-  const m = p.lastMessage;
-  if (!m && !p.lastSeenAt) { pill.hidden = true; return; }
-  pill.hidden = false;
-  // Yeni kayıtlar "grup - rol: mesaj"; eski kayıtlarda (grup alanı yok) oturum adı gösterilir.
-  if (m) pill.textContent = m.group ? `${m.group} - ${m.role}: ${m.text}` : `${m.name} · ${FAM_TEXT[m.fam] || '?'} · ${timeAgo(m.ts)}`;
-  else pill.textContent = `temas: ${timeAgo(p.lastSeenAt)}`;
-  const lines = [];
-  if (p.lastSeenAt) lines.push(`Panelle son temas: ${timeAgo(p.lastSeenAt)}${p.lastAction ? ` (${p.lastAction})` : ''}`);
-  for (const [fam, x] of Object.entries(p.byFam || {}).sort((a, b) => b[1].ts - a[1].ts)) {
-    lines.push(`${FAM_TEXT[fam] || fam}${x.model ? ` (${x.model})` : ''}: ${timeAgo(x.ts)} · ${x.name}`);
-  }
-  pill.title = lines.join('\n');
-}
-
 async function refresh() {
   try {
     state = await api('GET', '/api/state');
     setServer(true);
-    setPresence();
   } catch (err) {
     setServer(false, err.status === 401);
     throw err;
@@ -391,7 +347,6 @@ function openStateChannel() {
     if (m.t !== 'state' || !m.d) return;
     state = m.d;
     setServer(true);
-    setPresence();
     afterState();
   };
   ws.onclose = () => {

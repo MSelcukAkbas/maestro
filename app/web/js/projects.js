@@ -279,7 +279,6 @@ const ProjectView = {
               <span class="label">${esc(s.roleLabel)}<small>${esc(s.name)}</small></span>
               <span class="stats">${esc(statsLine(s.stats))}</span>
               ${activityLine(s)}
-              ${hintBadge(modelHint(s, g))}
               ${accBadge(s.accountId)}
               ${s.removed ? `<span class="badge">${s.renewedTo ? 'yenilendi' : 'gruptan çıkarıldı'}</span>` : statusBadge(s)}
               ${s.renewedTo
@@ -340,8 +339,7 @@ const ProjectView = {
     }
     const top = [...rows].sort((x, y) => y.cost - x.cost)[0];
     if (top && top.share >= 0.5 && tot.cost > 0) {
-      const hint = modelHint(top.s, g);
-      tips.push(`Harcamanın %${Math.round(top.share * 100)}'i ${top.s.roleLabel} oturumunda.${hint ? ` ${hint}` : ''}`);
+      tips.push(`Harcamanın %${Math.round(top.share * 100)}'i ${top.s.roleLabel} oturumunda.`);
     }
     const totalWait = rows.reduce((n, r) => n + r.waiting, 0);
     const totalBusy = rows.reduce((n, r) => n + r.busy, 0);

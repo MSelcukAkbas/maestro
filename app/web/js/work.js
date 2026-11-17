@@ -1,4 +1,4 @@
-// Maestro arayüzü · Çalışma ekranı: terminaller, ekip görünümü (harita + zaman çizelgesi), mesajlar, pano, notlar.
+// Maestro arayüzü · Çalışma ekranı: terminaller, pano, notlar.
 // web/js/ altındaki dosyalar index.html'deki sırayla yüklenen klasik script'lerdir; üst düzey bildirimler ortak
 // global kapsamdadır. Yüklenirken çalışan kod yalnızca kendinden önceki dosyaları kullanabilir.
 'use strict';
@@ -1928,7 +1928,7 @@ const WorkView = {
       const head = pane.el.querySelector('.pane-head');
       head.querySelector('.dot').className = `dot ${statusKey(s)}`;
       head.querySelector('.nm').textContent = s.name;
-      head.querySelector('.st').innerHTML = `<span class="stats" title="Bağlam: son istekteki token sayısı ve model penceresine oranı · harcama API fiyatıyla karşılığıdır">${esc(statsLine(s.stats))}</span> ${activityLine(s)} ${hintBadge(modelHint(s, g))} ${accBadge(s.accountId)} ${statusBadge(s)}`;
+      head.querySelector('.st').innerHTML = `<span class="stats" title="Bağlam: son istekteki token sayısı ve model penceresine oranı · harcama API fiyatıyla karşılığıdır">${esc(statsLine(s.stats))}</span> ${activityLine(s)} ${accBadge(s.accountId)} ${statusBadge(s)}`;
       pane.el.classList.toggle('selected', s.id === this.selected);
       pane.el.classList.toggle('waiting', s.running && s.status === 'waiting');
       pane.el.hidden = this.layout === 'tek' && s.id !== this.selected;

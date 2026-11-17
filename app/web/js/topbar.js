@@ -17,16 +17,8 @@ async function openQuota() {
   quotaBtn.setAttribute('aria-expanded', 'true');
   quotaPop.innerHTML = '<div class="note">Kota çekiliyor…</div>';
   try {
-    const [q, m] = await Promise.all([getQuota(true), api('GET', '/api/meter').catch(() => null)]);
+    const q = await getQuota(true);
     const t = new Date(q.fetchedAt);
-    // Panelin kendi model çağrıları (bekçi yardımcısı, kurulum danışmanı, rol danışmanı, mesaj geliştirici): oturum kaydı bırakmazlar.
-    const lg = m && m.ledger && m.ledger.day;
-    const kinds = lg ? Object.entries(lg.byKind) : [];
-    const ledgerHtml = kinds.length ? `
-        <div class="q-row" title="${esc(kinds.map(([k, v]) => `${k}: ${v.calls} çağrı, $${v.usd.toFixed(3)}${v.failed ? `, ${v.failed} hatalı` : ''}`).join('\n'))}">
-          <div class="top"><span>Panelin model çağrıları</span><span class="note">son 24 saat</span></div>
-          <div class="note">${kinds.reduce((a, [, v]) => a + v.calls, 0)} çağrı · $${lg.usd.toFixed(3)} · ${esc(kinds.map(([k]) => k).join(', '))}</div>
-        </div>` : '';
     const line = (label, b) => {
       if (!b) return '';
       const left = Math.max(0, 100 - b.used);
@@ -57,7 +49,6 @@ async function openQuota() {
             ${line('5 saat', r.five)}
             ${line('7 gün', r.week)}
           </div>`).join('')}
-        ${ledgerHtml}
         <button class="btn small" id="quota-again">↻ Yeniden çek</button>`;
     $('#quota-again').addEventListener('click', openQuota);
   } catch (err) {
