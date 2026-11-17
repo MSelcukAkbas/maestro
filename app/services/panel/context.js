@@ -6,6 +6,7 @@ const path = require('path');
 
 const store = require('../core/store');
 const prompts = require('../core/prompts');
+const { HttpError } = require('../core/errors');
 const { discovery } = require('../../agent');
 const { quota: { allQuota } } = require('../../agent');
 const { sessionStats } = require('../core/usage');
@@ -83,13 +84,6 @@ const ops = new Ops({
 });
 
 // ---------- yardımcılar ----------
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 function isAllowedDir(p) {
   const target = path.resolve(p).toLowerCase();

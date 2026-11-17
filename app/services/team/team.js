@@ -5,14 +5,8 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { HttpError } = require('../core/errors');
 const { EFFORTS } = require('../core/options');
-
-class TeamError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 const MAX_PENDING = 5;
 const MAX_SESSIONS = 12;
@@ -64,9 +58,9 @@ class Requests {
   create(gid, by, kind, args, reason) {
     const r = this.load();
     const open = r.list.filter((x) => x.groupId === gid && x.status === 'pending');
-    if (open.length >= MAX_PENDING) throw new TeamError(429, `Onay bekleyen ${open.length} isteğin var; kullanıcı bunlara karar verene kadar yeni istek gönderme.`);
+    if (open.length >= MAX_PENDING) throw new HttpError(429, `Onay bekleyen ${open.length} isteğin var; kullanıcı bunlara karar verene kadar yeni istek gönderme.`);
     const same = open.find((x) => x.kind === kind && JSON.stringify(x.args) === JSON.stringify(args));
-    if (same) throw new TeamError(409, `Aynı istek zaten onay bekliyor (#${same.id}).`);
+    if (same) throw new HttpError(409, `Aynı istek zaten onay bekliyor (#${same.id}).`);
     const req = { id: ++r.seq, groupId: gid, by, kind, args, reason: clean(reason, 1000), status: 'pending', createdAt: Date.now() };
     r.list.push(req);
     this.save(r);
@@ -76,8 +70,8 @@ class Requests {
   decide(id, status, result) {
     const r = this.load();
     const req = r.list.find((x) => x.id === Number(id));
-    if (!req) throw new TeamError(404, 'İstek bulunamadı.');
-    if (req.status !== 'pending') throw new TeamError(409, `İstek zaten ${req.status === 'rejected' ? 'reddedildi' : 'karara bağlandı'}.`);
+    if (!req) throw new HttpError(404, 'İstek bulunamadı.');
+    if (req.status !== 'pending') throw new HttpError(409, `İstek zaten ${req.status === 'rejected' ? 'reddedildi' : 'karara bağlandı'}.`);
     req.status = status;
     req.decidedAt = Date.now();
     req.result = clean(result, 2000);
@@ -235,14 +229,14 @@ const LEAD_NAMES = LEAD_TOOLS.map((t) => t.name);
 function findRole(roles, v) {
   const q = clean(v, 60).toLocaleLowerCase('tr');
   const r = roles.find((x) => [x.id, x.label, x.short].some((y) => y && y.toLocaleLowerCase('tr') === q));
-  if (!r) throw new TeamError(400, `Rol bulunamadı: "${v}". Roller: ${roles.map((x) => `${x.id} (${x.label})`).join(', ')}`);
+  if (!r) throw new HttpError(400, `Rol bulunamadı: "${v}". Roller: ${roles.map((x) => `${x.id} (${x.label})`).join(', ')}`);
   return r;
 }
 
 function findAccount(accounts, v) {
   const q = clean(v, 60).toLocaleLowerCase('tr');
   const a = accounts.find((x) => [x.id, x.name].some((y) => y && y.toLocaleLowerCase('tr') === q));
-  if (!a) throw new TeamError(400, `Hesap bulunamadı: "${v}". Hesaplar: ${accounts.map((x) => `${x.id} (${x.name})`).join(', ')}`);
+  if (!a) throw new HttpError(400, `Hesap bulunamadı: "${v}". Hesaplar: ${accounts.map((x) => `${x.id} (${x.name})`).join(', ')}`);
   return a;
 }
 
@@ -291,7 +285,7 @@ async function callTeamTool(ctx, name, args) {
   }
   if (!LEAD_NAMES.includes(name)) return undefined;
   // Tool listesi açılışta alındığı için şef olmayan bir üye de adla çağırabilir; yetki her çağrıda denetlenir.
-  if (!ctx.isLead) throw new TeamError(403, 'Bu tool yalnızca ekibin orkestra şefine açık.');
+  if (!ctx.isLead) throw new HttpError(403, 'Bu tool yalnızca ekibin orkestra şefine açık.');
   if (name === 'rol_listesi') {
     return ctx.roles.map((r) => {
       const first = String(r.gorevler || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
@@ -302,62 +296,62 @@ async function callTeamTool(ctx, name, args) {
   }
   const members = group.sessions.filter((s) => !s.removed);
   const reason = clean(a.gerekce, 1000);
-  if (!reason) throw new TeamError(400, 'gerekce gerekli; kullanıcı isteği onaylarken bunu görür.');
+  if (!reason) throw new HttpError(400, 'gerekce gerekli; kullanıcı isteği onaylarken bunu görür.');
   let req;
   if (name === 'uye_ekle') {
     const role = findRole(ctx.roles, a.rol);
-    if (group.sessions.filter((s) => !s.removed).length >= MAX_SESSIONS) throw new TeamError(400, `Grupta en fazla ${MAX_SESSIONS} oturum olabilir.`);
+    if (group.sessions.filter((s) => !s.removed).length >= MAX_SESSIONS) throw new HttpError(400, `Grupta en fazla ${MAX_SESSIONS} oturum olabilir.`);
     const model = clean(a.model, 20).toLowerCase();
-    if (model && !ctx.models.includes(model)) throw new TeamError(400, `Geçersiz model: ${a.model}. Geçerli: ${ctx.models.join(', ')}`);
+    if (model && !ctx.models.includes(model)) throw new HttpError(400, `Geçersiz model: ${a.model}. Geçerli: ${ctx.models.join(', ')}`);
     const effort = clean(a.effort, 20).toLowerCase();
-    if (effort && !EFFORTS.includes(effort)) throw new TeamError(400, `Geçersiz effort: ${a.effort}. Geçerli: ${EFFORTS.join(', ')}`);
+    if (effort && !EFFORTS.includes(effort)) throw new HttpError(400, `Geçersiz effort: ${a.effort}. Geçerli: ${EFFORTS.join(', ')}`);
     const args2 = { roleId: role.id, accountId: a.hesap ? findAccount(ctx.accounts, a.hesap).id : null, model: model || null, effort: effort || null, task: clean(a.gorev, 8000) || null };
     req = ctx.requests.create(group.id, sid, 'add', args2, reason);
   } else if (name === 'uye_kapat') {
     const target = ctx.resolveMember(group, a.uye, sid);
-    if (!target) throw new TeamError(400, 'Kapatılacak üyeyi belirt.');
-    if (target === sid) throw new TeamError(400, 'Kendini kapatamazsın.');
-    if (!members.some((s) => s.id === target)) throw new TeamError(400, 'Üye ekipte değil.');
+    if (!target) throw new HttpError(400, 'Kapatılacak üyeyi belirt.');
+    if (target === sid) throw new HttpError(400, 'Kendini kapatamazsın.');
+    if (!members.some((s) => s.id === target)) throw new HttpError(400, 'Üye ekipte değil.');
     req = ctx.requests.create(group.id, sid, a.cikar ? 'remove' : 'stop', { target }, reason);
   } else if (name === 'uye_hesap_degistir') {
     const target = ctx.resolveMember(group, a.uye, sid);
-    if (!target) throw new TeamError(400, 'Üyeyi belirt.');
+    if (!target) throw new HttpError(400, 'Üyeyi belirt.');
     const acc = findAccount(ctx.accounts, a.hesap);
     const s = members.find((x) => x.id === target);
-    if (!s) throw new TeamError(400, 'Üye ekipte değil.');
-    if (s.accountId === acc.id) throw new TeamError(400, `${s.name} zaten ${acc.name} hesabında.`);
+    if (!s) throw new HttpError(400, 'Üye ekipte değil.');
+    if (s.accountId === acc.id) throw new HttpError(400, `${s.name} zaten ${acc.name} hesabında.`);
     req = ctx.requests.create(group.id, sid, 'account', { target, accountId: acc.id }, reason);
   } else if (name === 'uye_ayar_degistir') {
     const target = ctx.resolveMember(group, a.uye, sid);
-    if (!target) throw new TeamError(400, 'Üyeyi belirt.');
+    if (!target) throw new HttpError(400, 'Üyeyi belirt.');
     const s = members.find((x) => x.id === target);
-    if (!s) throw new TeamError(400, 'Üye ekipte değil.');
+    if (!s) throw new HttpError(400, 'Üye ekipte değil.');
     const model = clean(a.model, 20).toLowerCase();
     const effort = clean(a.effort, 20).toLowerCase();
-    if (model && !ctx.models.includes(model)) throw new TeamError(400, `Geçersiz model: ${a.model}. Geçerli: ${ctx.models.join(', ')}`);
-    if (effort && !EFFORTS.includes(effort)) throw new TeamError(400, `Geçersiz effort: ${a.effort}. Geçerli: ${EFFORTS.join(', ')}`);
-    if (!model && !effort) throw new TeamError(400, 'model ya da effort ver.');
-    if ((!model || model === s.model) && (!effort || effort === s.effort)) throw new TeamError(400, `${s.name} zaten bu ayarda.`);
+    if (model && !ctx.models.includes(model)) throw new HttpError(400, `Geçersiz model: ${a.model}. Geçerli: ${ctx.models.join(', ')}`);
+    if (effort && !EFFORTS.includes(effort)) throw new HttpError(400, `Geçersiz effort: ${a.effort}. Geçerli: ${EFFORTS.join(', ')}`);
+    if (!model && !effort) throw new HttpError(400, 'model ya da effort ver.');
+    if ((!model || model === s.model) && (!effort || effort === s.effort)) throw new HttpError(400, `${s.name} zaten bu ayarda.`);
     req = ctx.requests.create(group.id, sid, 'settings', { target, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }, reason);
   } else if (name === 'uye_yetenek_degistir') {
     const target = ctx.resolveMember(group, a.uye, sid);
-    if (!target) throw new TeamError(400, 'Üyeyi belirt.');
-    if (!members.some((x) => x.id === target)) throw new TeamError(400, 'Üye ekipte değil.');
+    if (!target) throw new HttpError(400, 'Üyeyi belirt.');
+    if (!members.some((x) => x.id === target)) throw new HttpError(400, 'Üye ekipte değil.');
     const catalog = ctx.capCatalog();
     const find = (n) => {
       const q = clean(n, 120).toLowerCase();
       const hit = catalog.find((c) => c.key.toLowerCase() === q || c.name.toLowerCase() === q)
         || catalog.find((c) => c.name.toLowerCase().split(':').pop() === q);
-      if (!hit) throw new TeamError(400, `Yetenek bulunamadı: ${n}. Örnek adlar: ${catalog.slice(0, 25).map((c) => c.name).join(', ')}`);
+      if (!hit) throw new HttpError(400, `Yetenek bulunamadı: ${n}. Örnek adlar: ${catalog.slice(0, 25).map((c) => c.name).join(', ')}`);
       return hit.key;
     };
     const on = [...new Set((Array.isArray(a.ac) ? a.ac : []).map(find))];
     const off = [...new Set((Array.isArray(a.kapat) ? a.kapat : []).map(find))].filter((k) => !on.includes(k));
-    if (!on.length && !off.length) throw new TeamError(400, 'ac ya da kapat listesinde en az bir yetenek ver.');
+    if (!on.length && !off.length) throw new HttpError(400, 'ac ya da kapat listesinde en az bir yetenek ver.');
     req = ctx.requests.create(group.id, sid, 'caps', { target, on, off }, reason);
   }
   return `İstek #${req.id} kullanıcı onayına gönderildi: ${KIND_TEXT[req.kind]} — ${describe(group, req, ctx.roles, ctx.accounts)}. `
     + 'Kullanıcı karar verince sonucu panel sana bildirecek; o zamana kadar aynı isteği tekrar gönderme.';
 }
 
-module.exports = { Requests, TeamError, TOOL_STATUS, LEAD_TOOLS, KIND_TEXT, callTeamTool, describe, findRole };
+module.exports = { Requests, TOOL_STATUS, LEAD_TOOLS, KIND_TEXT, callTeamTool, describe, findRole };

@@ -4,13 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
-
-class NoteError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
+const { HttpError } = require('../core/errors');
 
 const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
 function short(s, max) {
@@ -136,8 +130,8 @@ function actorLabel(group, actor) {
 }
 
 function checkLen(title, body) {
-  if (title != null && String(title).trim().length > MAX_TITLE) throw new NoteError(400, `Başlık en fazla ${MAX_TITLE} karakter olabilir.`);
-  if (body != null && String(body).trim().length > MAX_BODY) throw new NoteError(400, `Not içeriği en fazla ${MAX_BODY} karakter olabilir (${String(body).trim().length}); kısalt ya da ikiye böl.`);
+  if (title != null && String(title).trim().length > MAX_TITLE) throw new HttpError(400, `Başlık en fazla ${MAX_TITLE} karakter olabilir.`);
+  if (body != null && String(body).trim().length > MAX_BODY) throw new HttpError(400, `Not içeriği en fazla ${MAX_BODY} karakter olabilir (${String(body).trim().length}); kısalt ya da ikiye böl.`);
 }
 
 // Yeni not bildirimi birkaç saniye bekletilir; art arda eklenen notlar tek bildirimde gider.
@@ -175,7 +169,7 @@ class Notes {
 
   find(n, id) {
     const note = n.notes.find((x) => x.id === Number(id));
-    if (!note) throw new NoteError(404, `Not bulunamadı: #${id}`);
+    if (!note) throw new HttpError(404, `Not bulunamadı: #${id}`);
     return note;
   }
 
@@ -199,7 +193,7 @@ class Notes {
     const n = this.load(group.id);
     checkLen(title, body);
     const t = clean(title, MAX_TITLE);
-    if (!t) throw new NoteError(400, 'Not başlığı gerekli.');
+    if (!t) throw new HttpError(400, 'Not başlığı gerekli.');
     const now = Date.now();
     const note = {
       id: ++n.seq,
@@ -225,15 +219,15 @@ class Notes {
   update(group, id, { title, body, expect }, actor) {
     const n = this.load(group.id);
     const note = this.find(n, id);
-    if (expect != null && Number(expect) !== note.updatedAt) throw new NoteError(409, `#${note.id} sen okuduktan sonra değişti; not_oku ile yeniden oku, sonra düzenle.`);
-    if (actor !== 'user' && note.by !== actor) throw new NoteError(403, `#${note.id} notunu ${actorName(group, note.by)} ekledi; yalnızca o ya da kullanıcı değiştirebilir. Ek bilgi için yeni not ekle.`);
-    if (actor !== 'user' && note.by === 'user' && (body != null || title != null)) throw new NoteError(403, `#${note.id} kullanıcının notu; değiştirilemez. Ek bilgi için yeni not ekle.`);
+    if (expect != null && Number(expect) !== note.updatedAt) throw new HttpError(409, `#${note.id} sen okuduktan sonra değişti; not_oku ile yeniden oku, sonra düzenle.`);
+    if (actor !== 'user' && note.by !== actor) throw new HttpError(403, `#${note.id} notunu ${actorName(group, note.by)} ekledi; yalnızca o ya da kullanıcı değiştirebilir. Ek bilgi için yeni not ekle.`);
+    if (actor !== 'user' && note.by === 'user' && (body != null || title != null)) throw new HttpError(403, `#${note.id} kullanıcının notu; değiştirilemez. Ek bilgi için yeni not ekle.`);
     checkLen(title, body);
     let nextTitle = note.title;
     let nextBody = note.body;
     if (title != null) {
       nextTitle = clean(title, MAX_TITLE);
-      if (!nextTitle) throw new NoteError(400, 'Not başlığı boş olamaz.');
+      if (!nextTitle) throw new HttpError(400, 'Not başlığı boş olamaz.');
     }
     if (body != null) {
       const b = clean(body, MAX_BODY);
@@ -242,12 +236,12 @@ class Notes {
         nextBody = note.by === 'user' ? texts.join('\n') : emitOwned(diffOwnership(parseOwned(note.body), texts));
       } else {
         const lost = lostUserText(b, userBlocks(note));
-        if (lost.length) throw new NoteError(400, `Kullanıcının yazdığı kısım silinmiş ya da değişmiş; ${USER_OPEN} … ${USER_CLOSE} blokları olduğu gibi kalmalı. Eksik: "${short(lost[0], 120)}"`);
+        if (lost.length) throw new HttpError(400, `Kullanıcının yazdığı kısım silinmiş ya da değişmiş; ${USER_OPEN} … ${USER_CLOSE} blokları olduğu gibi kalmalı. Eksik: "${short(lost[0], 120)}"`);
         const forged = forgedUserText(b, userBlocks(note));
-        if (forged) throw new NoteError(400, `${USER_OPEN} bloğuna yalnızca kullanıcının yazdığı metin girer; kendi eklediğin metni bloğun dışına yaz. Fazla: "${short(forged, 120)}"`);
+        if (forged) throw new HttpError(400, `${USER_OPEN} bloğuna yalnızca kullanıcının yazdığı metin girer; kendi eklediğin metni bloğun dışına yaz. Fazla: "${short(forged, 120)}"`);
         nextBody = b;
       }
-      if (nextBody.length > MAX_BODY) throw new NoteError(400, `Not içeriği işaretlerle birlikte ${MAX_BODY} karakteri aşıyor; kısalt.`);
+      if (nextBody.length > MAX_BODY) throw new HttpError(400, `Not içeriği işaretlerle birlikte ${MAX_BODY} karakteri aşıyor; kısalt.`);
     }
     if (nextTitle === note.title && nextBody === note.body) return note;
     this.remember(note);
@@ -265,7 +259,7 @@ class Notes {
     const n = this.load(group.id);
     const note = this.find(n, id);
     const h = (note.history || [])[Number(index)];
-    if (!h) throw new NoteError(404, 'Bu sürüm bulunamadı.');
+    if (!h) throw new HttpError(404, 'Bu sürüm bulunamadı.');
     this.remember(note);
     note.title = h.title;
     note.body = h.body;
@@ -278,7 +272,7 @@ class Notes {
   remove(group, id, actor) {
     const n = this.load(group.id);
     const note = this.find(n, id);
-    if (actor !== 'user' && note.by !== actor) throw new NoteError(403, 'Yalnızca kendi eklediğin notu silebilirsin.');
+    if (actor !== 'user' && note.by !== actor) throw new HttpError(403, 'Yalnızca kendi eklediğin notu silebilirsin.');
     n.notes = n.notes.filter((x) => x !== note);
     for (const sid of Object.keys(n.pending)) {
       n.pending[sid] = n.pending[sid].filter((p) => p.id !== note.id);
@@ -400,7 +394,7 @@ function noteText(group, note) {
 function readNote(notes, group, id) {
   const all = notes.load(group.id).notes;
   const note = all.find((x) => x.id === Number(id));
-  if (!note) throw new NoteError(404, `Not bulunamadı: #${id}`);
+  if (!note) throw new HttpError(404, `Not bulunamadı: #${id}`);
   return noteText(group, note);
 }
 
@@ -435,6 +429,6 @@ function callNoteTool(notes, group, sid, name, args, resolve) {
 }
 
 module.exports = {
-  Notes, NoteError, NOTE_TOOLS, callNoteTool,
+  Notes, NOTE_TOOLS, callNoteTool,
   SETTLE_MS, plainBody, userBlocks, actorLabel, USER_OPEN, USER_CLOSE,
 };

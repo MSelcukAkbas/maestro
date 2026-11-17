@@ -6,6 +6,7 @@ const path = require('path');
 const { spawn, execFile } = require('child_process');
 const { APP_ROOT } = require('../core/paths');
 const prompts = require('../core/prompts');
+const { HttpError } = require('../core/errors');
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Panelin görev panosu sunucusu; hesaplardaki listede gösterilmez ve hiçbir rolde kapatılmaz.
@@ -16,13 +17,6 @@ const SYNCED_PREFIX = 'anthropic-skills';
 // rol klasöründe (prompts/roles/<id>/role.json "skills"); panelden yapılan rol değişikliği de oraya yazılır.
 const BUILTIN_DIR = path.join(APP_ROOT, 'skills');
 const ROLE_SKILLS = { map: () => prompts.skillRoles(), set: (name, roles) => prompts.setSkillRoles(name, roles) };
-
-class CapError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 // Claude Code MCP tool adlarında sunucu adının harf, rakam, _ ve - dışındaki karakterleri _ olur.
 function mcpPrefix(name) {
@@ -256,12 +250,12 @@ class Caps {
     const id = rest.join(':');
     if (kind === 'pskill') {
       const item = c.skills.find((x) => x.name === id);
-      if (!item) throw new CapError(404, 'Yetenek bulunamadı.');
+      if (!item) throw new HttpError(404, 'Yetenek bulunamadı.');
       item.roles = flip(item.roles, on);
     } else if (['plugin', 'skill', 'mcp'].includes(kind) && id) {
       c.globalOff[key] = flip(c.globalOff[key], !on);
       if (!c.globalOff[key].length) delete c.globalOff[key];
-    } else throw new CapError(400, 'Geçersiz yetenek anahtarı.');
+    } else throw new HttpError(400, 'Geçersiz yetenek anahtarı.');
     this.save(c);
     return c;
   }
@@ -440,4 +434,4 @@ function testMcp(cfg) {
   return cfg.type === 'http' || (cfg.url && !cfg.command) ? testHttp(cfg) : testStdio(cfg);
 }
 
-module.exports = { Caps, CapError, testMcp, mcpPrefix, RESERVED_MCP };
+module.exports = { Caps, testMcp, mcpPrefix, RESERVED_MCP };

@@ -3,13 +3,7 @@
 // (projects.json → docRefs) proje köküne göreli yollar olarak tutulur ve proje klasörünün dışına çıkamaz.
 const fs = require('fs');
 const path = require('path');
-
-class DocError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
+const { HttpError } = require('../core/errors');
 
 // Metin olarak gösterilen türler; diğer dosyalar listelenmez.
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.mmd', '.json', '.yaml', '.yml', '.csv', '.log', '.sql', '.ini', '.toml', '.xml']);
@@ -28,10 +22,10 @@ function cleanRef(project, ref) {
   const raw = String(ref || '').trim().replace(/^["']|["']$/g, '');
   if (!raw) return null;
   const abs = path.resolve(project.path, raw);
-  if (!inside(project.path, abs)) throw new DocError(400, `"${raw}" proje klasörünün dışında; yalnızca ${project.path} altındaki klasör ve dosyalar eklenebilir.`);
+  if (!inside(project.path, abs)) throw new HttpError(400, `"${raw}" proje klasörünün dışında; yalnızca ${project.path} altındaki klasör ve dosyalar eklenebilir.`);
   let st;
-  try { st = fs.statSync(abs); } catch { throw new DocError(400, `"${raw}" bulunamadı.`); }
-  if (!st.isDirectory() && !TEXT_EXT.has(path.extname(abs).toLowerCase())) throw new DocError(400, `"${raw}" metin dosyası değil.`);
+  try { st = fs.statSync(abs); } catch { throw new HttpError(400, `"${raw}" bulunamadı.`); }
+  if (!st.isDirectory() && !TEXT_EXT.has(path.extname(abs).toLowerCase())) throw new HttpError(400, `"${raw}" metin dosyası değil.`);
   return path.relative(project.path, abs).split(path.sep).join('/') || '.';
 }
 
@@ -79,16 +73,16 @@ function listDocs(project) {
 function resolveDoc(project, rel) {
   const abs = path.resolve(project.path, String(rel || ''));
   const ok = (project.docRefs || []).some((ref) => inside(path.resolve(project.path, ref), abs)) && inside(project.path, abs);
-  if (!ok) throw new DocError(403, 'Dosya proje dokümanı kaynaklarının dışında.');
-  if (!TEXT_EXT.has(path.extname(abs).toLowerCase())) throw new DocError(400, 'Metin dosyası değil.');
+  if (!ok) throw new HttpError(403, 'Dosya proje dokümanı kaynaklarının dışında.');
+  if (!TEXT_EXT.has(path.extname(abs).toLowerCase())) throw new HttpError(400, 'Metin dosyası değil.');
   return abs;
 }
 
 function readDoc(project, rel) {
   const abs = resolveDoc(project, rel);
   let st;
-  try { st = fs.statSync(abs); } catch { throw new DocError(404, 'Dosya bulunamadı.'); }
-  if (st.size > MAX_READ) throw new DocError(413, `Dosya çok büyük (${Math.round(st.size / 1e6)} MB).`);
+  try { st = fs.statSync(abs); } catch { throw new HttpError(404, 'Dosya bulunamadı.'); }
+  if (st.size > MAX_READ) throw new HttpError(413, `Dosya çok büyük (${Math.round(st.size / 1e6)} MB).`);
   const text = fs.readFileSync(abs, 'utf8').replace(/^﻿/, '');
   return { path: path.relative(project.path, abs).split(path.sep).join('/'), abs, size: st.size, mtime: st.mtimeMs, text };
 }
@@ -96,7 +90,7 @@ function readDoc(project, rel) {
 // İçerikte arama: büyük/küçük harf duyarsız, dosya başına en çok 5, toplam 200 sonuç.
 function searchDocs(project, q) {
   const needle = String(q || '').trim().toLocaleLowerCase('tr');
-  if (needle.length < 2) throw new DocError(400, 'En az 2 karakter yaz.');
+  if (needle.length < 2) throw new HttpError(400, 'En az 2 karakter yaz.');
   const hits = [];
   for (const f of listDocs(project).files) {
     if (hits.length >= 200) break;
@@ -140,4 +134,4 @@ function callDocTool(project, args) {
   return lines.join('\n');
 }
 
-module.exports = { DocError, cleanRef, listDocs, readDoc, searchDocs, TEXT_EXT, DOC_TOOL, callDocTool };
+module.exports = { cleanRef, listDocs, readDoc, searchDocs, TEXT_EXT, DOC_TOOL, callDocTool };

@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { HttpError } = require('../core/errors');
 
 const STATUSES = ['todo', 'doing', 'review', 'done'];
 const STATUS_TEXT = { todo: 'yapılacak', doing: 'yapılıyor', review: 'review', done: 'bitti' };
@@ -16,14 +17,6 @@ const STATUS_ALIAS = {
   review: 'review', inceleme: 'review',
   done: 'done', bitti: 'done',
 };
-
-class BoardError extends Error {
-  constructor(status, message, card) {
-    super(message);
-    this.status = status;
-    this.card = card;
-  }
-}
 
 function clean(s, max) {
   return String(s == null ? '' : s).trim().slice(0, max);
@@ -37,7 +30,7 @@ function indent(s, pad) {
 function parseStatus(v) {
   if (v == null || v === '') return null;
   const k = STATUS_ALIAS[String(v).trim().toLowerCase()];
-  if (!k) throw new BoardError(400, `Geçersiz durum: ${v}. Geçerli durumlar: ${STATUSES.map((s) => STATUS_TEXT[s]).join(', ')}.`);
+  if (!k) throw new HttpError(400, `Geçersiz durum: ${v}. Geçerli durumlar: ${STATUSES.map((s) => STATUS_TEXT[s]).join(', ')}.`);
   return k;
 }
 
@@ -74,8 +67,8 @@ function resolveMember(group, value, self) {
   const byRole = list.filter((s) => [s.roleLabel, s.roleId].some((x) => x && x.toLocaleLowerCase('tr') === lower)
     || (s.name.split(' · ')[1] || '').toLocaleLowerCase('tr') === lower);
   if (byRole.length === 1) return byRole[0].id;
-  if (byRole.length > 1) throw new BoardError(400, `"${v}" birden çok üyeye uyuyor; tam adı kullan: ${byRole.map((s) => s.name).join(', ')}`);
-  throw new BoardError(400, `Üye bulunamadı: "${v}". Ekip: ${list.map((s) => s.name).join(', ')}`);
+  if (byRole.length > 1) throw new HttpError(400, `"${v}" birden çok üyeye uyuyor; tam adı kullan: ${byRole.map((s) => s.name).join(', ')}`);
+  throw new HttpError(400, `Üye bulunamadı: "${v}". Ekip: ${list.map((s) => s.name).join(', ')}`);
 }
 
 class Boards {
@@ -136,7 +129,7 @@ class Boards {
   create(group, fields, actor) {
     const b = this.load(group.id);
     const title = clean(fields.title, 200);
-    if (!title) throw new BoardError(400, 'Kart başlığı gerekli.');
+    if (!title) throw new HttpError(400, 'Kart başlığı gerekli.');
     const now = Date.now();
     const card = {
       id: ++b.seq,
@@ -164,15 +157,15 @@ class Boards {
   update(group, id, patch, actor, version) {
     const b = this.load(group.id);
     const card = b.cards.find((c) => c.id === Number(id));
-    if (!card) throw new BoardError(404, `Kart bulunamadı: #${id}`);
+    if (!card) throw new HttpError(404, `Kart bulunamadı: #${id}`);
     if (version != null && Number(version) !== card.version) {
-      throw new BoardError(409, `Kart #${card.id} sen okuduktan sonra değişti (sürüm ${card.version}). Güncel hâline bakıp yeniden dene.`, card);
+      throw Object.assign(new HttpError(409, `Kart #${card.id} sen okuduktan sonra değişti (sürüm ${card.version}). Güncel hâline bakıp yeniden dene.`), { card });
     }
     const before = { ...card };
     const changes = [];
     if (patch.title != null) {
       const t = clean(patch.title, 200);
-      if (!t) throw new BoardError(400, 'Kart başlığı boş olamaz.');
+      if (!t) throw new HttpError(400, 'Kart başlığı boş olamaz.');
       if (t !== card.title) { card.title = t; changes.push('başlık değişti'); }
     }
     if (patch.desc != null) {
@@ -206,7 +199,7 @@ class Boards {
   remove(group, id, actor) {
     const b = this.load(group.id);
     const i = b.cards.findIndex((c) => c.id === Number(id));
-    if (i < 0) throw new BoardError(404, `Kart bulunamadı: #${id}`);
+    if (i < 0) throw new HttpError(404, `Kart bulunamadı: #${id}`);
     const [card] = b.cards.splice(i, 1);
     // Silinen kart kendi kaydıyla iletilemez; atanan üyeye iletilmek üzere panoda ayrı tutulur.
     if (card.assignee && card.assignee !== actor && card.status !== 'done') {
@@ -329,7 +322,7 @@ function callTool(boards, group, sid, name, args) {
   if (name === 'pano_listele') {
     if (a.id != null) {
       const c = boards.load(group.id).cards.find((x) => x.id === Number(a.id));
-      if (!c) throw new BoardError(404, `Kart bulunamadı: #${a.id}`);
+      if (!c) throw new HttpError(404, `Kart bulunamadı: #${a.id}`);
       const notes = c.notes.map((n) => `- ${actorName(group, n.by)}:\n${indent(n.text, '    ')}`).join('\n');
       return `${cardLine(group, c)}\nAçıklama:\n${c.desc ? indent(c.desc, '  ') : '  (yok)'}${notes ? `\nNotlar:\n${notes}` : ''}`;
     }
@@ -356,7 +349,7 @@ function callTool(boards, group, sid, name, args) {
     const card = boards.update(group, a.id, patch, sid, a.surum);
     return `Güncellendi: ${cardLine(group, card)}`;
   }
-  throw new BoardError(400, `Bilinmeyen tool: ${name}`);
+  throw new HttpError(400, `Bilinmeyen tool: ${name}`);
 }
 
 // Streamable HTTP taşımasının yalnızca JSON yanıtlı kısmı: her istek tek bir JSON-RPC mesajıdır.
@@ -393,4 +386,4 @@ async function handleMcp(boards, group, sid, msg, extra = { tools: [], call: () 
   }
 }
 
-module.exports = { Boards, BoardError, STATUSES, STATUS_TEXT, resolveMember, handleMcp };
+module.exports = { Boards, STATUSES, STATUS_TEXT, resolveMember, handleMcp };

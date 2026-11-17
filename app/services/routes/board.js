@@ -8,14 +8,6 @@ const promptdev = require('../setup/promptdev');
 const { settings, boards, notes, HttpError, cleanText, boardGroup, cachedQuota, lastQuota } = require('../panel/context');
 const { route, readBody } = require('../panel/http');
 
-function boardAssignee(g, v) {
-  try {
-    return resolveMember(g, v);
-  } catch (err) {
-    throw new HttpError(err.status || 400, err.message);
-  }
-}
-
 route('GET', '/api/groups/([\\w-]+)/board', async (req, m) => {
   const b = boards.load(boardGroup(m[1]).id);
   return { cards: b.cards, removed: b.removed || [] };
@@ -24,7 +16,7 @@ route('GET', '/api/groups/([\\w-]+)/board', async (req, m) => {
 route('POST', '/api/groups/([\\w-]+)/board', async (req, m) => {
   const g = boardGroup(m[1]);
   const body = await readBody(req);
-  return boards.create(g, { title: body.title, desc: body.desc, status: body.status, assignee: boardAssignee(g, body.assignee) || null }, 'user');
+  return boards.create(g, { title: body.title, desc: body.desc, status: body.status, assignee: resolveMember(g, body.assignee) || null }, 'user');
 });
 
 // Kart geliştirici: başlık ve açıklamayı düzeltir; kaydetmez, forma uygulamak kullanıcıya kalır.
@@ -53,7 +45,7 @@ route('PUT', '/api/groups/([\\w-]+)/board/(\\d+)', async (req, m) => {
   const g = boardGroup(m[1]);
   const body = await readBody(req);
   const patch = { title: body.title, desc: body.desc, status: body.status, note: body.note };
-  if (body.assignee !== undefined) patch.assignee = boardAssignee(g, body.assignee);
+  if (body.assignee !== undefined) patch.assignee = resolveMember(g, body.assignee);
   return boards.update(g, m[2], patch, 'user', body.version);
 });
 
@@ -65,25 +57,17 @@ function docProject(pid) {
   return p;
 }
 
-function docCall(fn) {
-  try {
-    return fn();
-  } catch (err) {
-    throw new HttpError(err.status || 500, err.message);
-  }
-}
-
-route('GET', '/api/projects/([\\w-]+)/docs', async (req, m) => docCall(() => listDocs(docProject(m[1]))));
+route('GET', '/api/projects/([\\w-]+)/docs', async (req, m) => listDocs(docProject(m[1])));
 
 route('GET', '/api/projects/([\\w-]+)/doc', async (req, m) => {
   const rel = new URL(req.url, 'http://x').searchParams.get('path');
-  const d = docCall(() => readDoc(docProject(m[1]), rel));
+  const d = readDoc(docProject(m[1]), rel);
   return { path: d.path, size: d.size, mtime: d.mtime, text: d.text };
 });
 
 route('GET', '/api/projects/([\\w-]+)/docs/search', async (req, m) => {
   const q = new URL(req.url, 'http://x').searchParams.get('q');
-  return docCall(() => searchDocs(docProject(m[1]), q));
+  return searchDocs(docProject(m[1]), q);
 });
 
 route('PUT', '/api/projects/([\\w-]+)/doc-refs', async (req, m) => {
@@ -91,7 +75,7 @@ route('PUT', '/api/projects/([\\w-]+)/doc-refs', async (req, m) => {
   const projects = store.loadProjects();
   const p = projects.find((x) => x.id === m[1]);
   if (!p) throw new HttpError(404, 'Proje bulunamadı.');
-  const refs = docCall(() => [...new Set((Array.isArray(body.refs) ? body.refs : []).map((r) => cleanRef(p, r)).filter(Boolean))]);
+  const refs = [...new Set((Array.isArray(body.refs) ? body.refs : []).map((r) => cleanRef(p, r)).filter(Boolean))];
   if (refs.length > 20) throw new HttpError(400, 'En fazla 20 kaynak eklenebilir.');
   p.docRefs = refs;
   store.saveProjects(projects);
@@ -113,7 +97,7 @@ route('POST', '/api/groups/([\\w-]+)/remind', async (req, m) => {
   let label, text, abs = null;
   if (src.type === 'doc') {
     const project = docProject(g.projectId);
-    const d = docCall(() => readDoc(project, src.path));
+    const d = readDoc(project, src.path);
     label = `proje dokümanı ${d.path}`;
     text = d.text;
     abs = d.abs;
@@ -158,14 +142,6 @@ function notesView(g) {
   }));
 }
 
-function noteCall(fn) {
-  try {
-    return fn();
-  } catch (err) {
-    throw new HttpError(err.status || 500, err.message);
-  }
-}
-
 route('GET', '/api/groups/([\\w-]+)/notes', async (req, m) => ({ notes: notesView(boardGroup(m[1])) }));
 
 route('POST', '/api/groups/([\\w-]+)/notes', async (req, m) => {
@@ -173,14 +149,14 @@ route('POST', '/api/groups/([\\w-]+)/notes', async (req, m) => {
   const body = await readBody(req);
   const live = g.sessions.filter((s) => !s.removed).map((s) => s.id);
   const to = Array.isArray(body.to) ? body.to.filter((sid) => live.includes(sid)) : undefined;
-  noteCall(() => notes.create(g, { title: body.title, body: body.body, to }, 'user'));
+  notes.create(g, { title: body.title, body: body.body, to }, 'user');
   return { notes: notesView(g) };
 });
 
 route('PUT', '/api/groups/([\\w-]+)/notes/(\\d+)', async (req, m) => {
   const g = boardGroup(m[1]);
   const body = await readBody(req);
-  noteCall(() => notes.update(g, m[2], { title: body.title, body: body.body, expect: body.expect }, 'user'));
+  notes.update(g, m[2], { title: body.title, body: body.body, expect: body.expect }, 'user');
   return { notes: notesView(g) };
 });
 
@@ -194,12 +170,12 @@ route('GET', '/api/groups/([\\w-]+)/notes/(\\d+)/history', async (req, m) => {
 route('POST', '/api/groups/([\\w-]+)/notes/(\\d+)/restore', async (req, m) => {
   const g = boardGroup(m[1]);
   const body = await readBody(req);
-  noteCall(() => notes.restore(g, m[2], body.index));
+  notes.restore(g, m[2], body.index);
   return { notes: notesView(g) };
 });
 
 route('DELETE', '/api/groups/([\\w-]+)/notes/(\\d+)', async (req, m) => {
   const g = boardGroup(m[1]);
-  noteCall(() => notes.remove(g, m[2], 'user'));
+  notes.remove(g, m[2], 'user');
   return { notes: notesView(g) };
 });
