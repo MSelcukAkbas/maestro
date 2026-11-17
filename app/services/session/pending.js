@@ -3,6 +3,7 @@
 // soğumuşken (model değişimi önbelleği zaten sıfırlar; sıcakken yapmak bağlamı bir kez fazladan yazdırır). Effort
 // değişimi 5.5 modellerde önbelleği korur, yalnızca boşta olmayı bekler. data/pending.json.
 const fs = require('fs');
+const { writeJsonAt } = require('../core/store');
 const path = require('path');
 
 class Pending {
@@ -15,10 +16,8 @@ class Pending {
   }
 
   save() {
-    const tmp = `${this.file}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.map)), 'utf8');
-      fs.renameSync(tmp, this.file);
+      writeJsonAt(this.file, Object.fromEntries(this.map));
     } catch (err) {
       console.error('[pending] kaydedilemedi:', err.message);
     }

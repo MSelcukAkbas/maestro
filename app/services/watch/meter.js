@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const agent = require('../../agent');
+const { writeJsonAt } = require('../core/store');
 
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable'];
 // Varsayım: abonelik kotası token türlerini API fiyat oranlarıyla tartar (Fable fiyatı bilinmediği için Opus'unki).
@@ -202,9 +203,7 @@ class Meter {
   }
 
   save() {
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ stretches: this.stretches, records: this.records }), 'utf8');
-    fs.renameSync(tmp, this.file);
+    writeJsonAt(this.file, { stretches: this.stretches, records: this.records });
   }
 
   // Baştan okunan dosya (panel oturumu) özetle ortak okuyucudan gelir; her satır bir kez ayrıştırılır. Sonundan okunan

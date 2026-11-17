@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
 const { APP_ROOT } = require('../core/paths');
+const { writeJsonAt } = require('../core/store');
 const prompts = require('../core/prompts');
 const { HttpError } = require('../core/errors');
 
@@ -154,9 +155,7 @@ class Caps {
       const same = s.roles.length === s.defaults.length && s.roles.every((r) => s.defaults.includes(r));
       if (!same) this.roleSkills.set(s.name, s.roles);
     }
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ globalOff: c.globalOff, seen: c.seen }, null, 2), 'utf8');
-    fs.renameSync(tmp, this.file);
+    writeJsonAt(this.file, { globalOff: c.globalOff, seen: c.seen }, 2);
   }
 
   // Hesapların kendi kurulumundaki eklentiler, kişisel skill'ler ve MCP sunucuları. Anahtar türü ve adı taşır:

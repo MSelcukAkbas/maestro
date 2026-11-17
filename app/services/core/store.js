@@ -38,12 +38,15 @@ function readJson(name, fallback) {
   }
 }
 
-// Yarım yazılmış dosya kalmasın diye önce geçici dosyaya yazılır.
-function writeJson(name, value) {
-  const target = file(name);
+// Yarım yazılmış dosya kalmasın diye önce geçici dosyaya yazılır. space: JSON girintisi (verilmezse tek satır).
+function writeJsonAt(target, value, space) {
   const tmp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(value, null, space), 'utf8');
   fs.renameSync(tmp, target);
+}
+
+function writeJson(name, value) {
+  writeJsonAt(file(name), value, 2);
 }
 
 // Yalnızca okuyan sık çağrılar (zamanlayıcılar, durum yanıtı) için: dosya değişmedikçe aynı nesne döner.
@@ -93,6 +96,7 @@ module.exports = {
   PROMPT_DIR,
   readJson,
   writeJson,
+  writeJsonAt,
   loadSettings,
   saveSettings,
   loadProjects: () => readJson('projects.json', []),

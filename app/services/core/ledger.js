@@ -1,6 +1,7 @@
 // Harcama defteri: panelin kendi yaptığı model çağrıları (bekçi yardımcısı, kurulum danışmanı, rol danışmanı,
 // mesaj geliştirici). Oturum kaydı bırakmadıkları için kota ekranında başka yerde görünmezler. data/ledger.json, son 500 çağrı.
 const fs = require('fs');
+const { writeJsonAt } = require('./store');
 const path = require('path');
 const { units } = require('../watch/meter');
 
@@ -21,10 +22,8 @@ class Ledger {
     Object.assign(this.windows, e.windows || {});
     this.list.push({ ts: Date.now(), ...e, units: Math.round(units(e.tok) * 10000) / 10000 });
     if (this.list.length > KEEP) this.list = this.list.slice(-KEEP);
-    const tmp = `${this.file}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(tmp, JSON.stringify(this.list), 'utf8');
-      fs.renameSync(tmp, this.file);
+      writeJsonAt(this.file, this.list);
     } catch (err) {
       console.error('[ledger] kaydedilemedi:', err.message);
     }

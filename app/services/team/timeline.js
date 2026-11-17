@@ -2,6 +2,7 @@
 // iki saniyede bir örneklenir ve grup başına data/timeline/<grup>.json dosyasına yazılır.
 // Kayıt panel çalışırken tutulur; panel kapalıyken geçen süre çizelgede boşluk olarak görünür.
 const fs = require('fs');
+const { writeJsonAt } = require('../core/store');
 const path = require('path');
 
 class Timeline {
@@ -20,10 +21,8 @@ class Timeline {
   beat(ts = Date.now()) {
     if (ts - this.beatAt < 30000) return;
     this.beatAt = ts;
-    const tmp = `${this.aliveFile}.${process.pid}.tmp`;
     try {
-      fs.writeFileSync(tmp, JSON.stringify({ t: ts }), 'utf8');
-      fs.renameSync(tmp, this.aliveFile);
+      writeJsonAt(this.aliveFile, { t: ts });
     } catch {}
   }
 
@@ -55,10 +54,7 @@ class Timeline {
 
   save(gid) {
     const data = this.load(gid);
-    const target = this.file(gid);
-    const tmp = `${target}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
-    fs.renameSync(tmp, target);
+    writeJsonAt(this.file(gid), data);
   }
 
   get(gid) {

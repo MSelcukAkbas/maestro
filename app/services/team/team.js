@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { writeJsonAt } = require('../core/store');
 const { HttpError } = require('../core/errors');
 const { EFFORTS } = require('../core/options');
 
@@ -43,8 +44,7 @@ class Requests {
       const drop = new Set(done.slice(0, done.length - 100));
       r.list = r.list.filter((x) => !drop.has(x));
     }
-    fs.writeFileSync(this.file + '.tmp', JSON.stringify(r, null, 2));
-    fs.renameSync(this.file + '.tmp', this.file);
+    writeJsonAt(this.file, r, 2);
   }
 
   pending(gid) {

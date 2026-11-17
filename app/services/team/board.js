@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { writeJsonAt } = require('../core/store');
 const { HttpError } = require('../core/errors');
 
 const STATUSES = ['todo', 'doing', 'review', 'done'];
@@ -90,9 +91,7 @@ class Boards {
   }
 
   save(gid, b) {
-    const f = this.file(gid);
-    fs.writeFileSync(f + '.tmp', JSON.stringify(b, null, 2));
-    fs.renameSync(f + '.tmp', f);
+    writeJsonAt(this.file(gid), b, 2);
   }
 
   // Değişikliğin kimi ilgilendirdiği ve her alıcıya ne anlatılacağı. Değişikliği yapan kendine bildirilmez.

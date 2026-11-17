@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { writeJsonAt } = require('../core/store');
 const { HttpError } = require('../core/errors');
 
 const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
@@ -174,9 +175,7 @@ class Notes {
   }
 
   save(gid, n) {
-    const f = this.file(gid);
-    fs.writeFileSync(f + '.tmp', JSON.stringify(n, null, 2));
-    fs.renameSync(f + '.tmp', f);
+    writeJsonAt(this.file(gid), n, 2);
   }
 
   queue(n, group, note, actor, kind) {

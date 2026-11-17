@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const prompts = require('../core/prompts');
+const { writeJsonAt } = require('../core/store');
 const { PRICE_IN } = require('./meter');
 
 const DEFAULTS = { enabled: true, act: true, ai: true, quotaHalf: 50, quotaLow: 15, ctxWarn: 250000, ctxHigh: 500000, errStreak: 4, stuckMin: 20 };
@@ -92,9 +93,7 @@ class Watch {
   }
 
   save() {
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ log: this.log }), 'utf8');
-    fs.renameSync(tmp, this.file);
+    writeJsonAt(this.file, { log: this.log });
   }
 
   // Birimi tahmini kota yüzdesine çevirip kısa metin yapar.

@@ -3,6 +3,7 @@
 // Mesaj: kullanıcının terminalde Enter'a basmasından sonra gelen istem. Panelin yapıştırdığı bildirimler, açılış görevi
 // ve ekip mesajları kullanıcı mesajı sayılmaz. Mesajı yanıtlayan model, mesajdan sonraki ilk turdan okunur.
 const fs = require('fs');
+const { writeJsonAt } = require('../core/store');
 const path = require('path');
 
 // Oturum meşgulken yazılan mesaj sıraya girer; istem bildirimi o sıra gelince düşer.
@@ -27,10 +28,8 @@ class Presence {
     if (this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      const tmp = `${this.file}.${process.pid}.tmp`;
       try {
-        fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
-        fs.renameSync(tmp, this.file);
+        writeJsonAt(this.file, this.data, 2);
       } catch (err) {
         console.error('[presence] kaydedilemedi:', err.message);
       }
