@@ -138,7 +138,7 @@ function launchSession(group, session, { resume }) {
     promptFile: session.promptFile,
     taskFile,
     settingsFile: writeSettingsFile(store.DATA_DIR, PORT, session.id, cap.settings),
-    mcpConfig: writeMcpConfig(store.DATA_DIR, PORT, session.id),
+    mcpConfig: writeMcpConfig(store.DATA_DIR, PORT, session.id, cap.mcpServers),
     addDir: cap.addDir,
   });
   return { taskSent: !!taskFile };

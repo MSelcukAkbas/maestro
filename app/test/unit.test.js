@@ -54,7 +54,8 @@ test('sessions: başlatma betiği model ve effort verir', () => {
   const { buildScript } = require('../agent');
   const s = buildScript({ name: 'x', sessionId: 'id', model: 'haiku', effort: 'low' });
   assert.match(s, /--model 'haiku' --effort 'low'/);
-  assert.doesNotMatch(buildScript({ name: 'x', sessionId: 'id' }), /--effort/);
+  assert.doesNotMatch(buildScript({ name: 'x', sessionId: 'id' }), /--effort|--strict-mcp-config/);
+  assert.match(buildScript({ name: 'x', sessionId: 'id', mcpConfig: 'm.json' }), /--mcp-config 'm\.json' --strict-mcp-config/);
 });
 
 test('caps: skill listesi öğrenilir, türler ayrılır, kapatma skillOverrides olur', () => {
