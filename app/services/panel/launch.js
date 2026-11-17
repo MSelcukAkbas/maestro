@@ -108,8 +108,8 @@ function launchSession(group, session, { resume }) {
   const canResume = resume && !!discovery.transcriptPath(sharedConfigDir(), session.id);
   const taskFile = !canResume && session.taskFile && !session.taskSent ? session.taskFile : null;
   hookState.clear(session.id);
-  // Anlık rollü oturum (custom) yalnızca global yetenekleri olduğu gibi alır.
-  const cap = caps.forSession(session.id, session.roleId, session.caps);
+  // Global yetenekler beyaz liste: rol işaretlemediyse oturumda kapalı (anlık rol yalnızca kurulumda açılanları alır).
+  const cap = caps.forSession(session.id, session.roleId, session.caps, caps.inventory(settings.accounts));
   // Rolün permissions.json'ı: sınırlar.md'de yazan kuralların zorlanabilen kısmı (ör. salt okunur rolde Edit/Write).
   const role = settings.roles.find((r) => r.id === session.roleId);
   if (role) {

@@ -104,7 +104,7 @@ test('caps: depodaki skill\'ler rol klasöründeki rollerle gelir, rol değişik
   assert.deepStrictEqual(roles('review-skill'), []);
   assert.deepStrictEqual(writes, ['plan-skill', 'review-skill']);
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'caps.json'), 'utf8'));
-  assert.deepStrictEqual(Object.keys(saved), ['globalOff', 'seen']);
+  assert.deepStrictEqual(Object.keys(saved), ['globalOn', 'seen']);
   c.setRole('pskill:review-skill', 'review', true);
   assert.deepStrictEqual(assigned, { 'plan-skill': ['sef', 'coder'], 'review-skill': ['review'] });
   // Oturuma referans dosyalarıyla birlikte kopyalanır.
