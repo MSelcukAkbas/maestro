@@ -1,4 +1,4 @@
-// Maestro arayüzü · Kurulum ekranı: ekip satırları, roller, hesaplar, yetenekler, optimize.
+// Maestro arayüzü · Kurulum ekranı: ekip satırları, roller, hesaplar, optimize.
 // web/js/ altındaki dosyalar index.html'deki sırayla yüklenen klasik script'lerdir; üst düzey bildirimler ortak
 // global kapsamdadır. Yüklenirken çalışan kod yalnızca kendinden önceki dosyaları kullanabilir.
 'use strict';
@@ -15,8 +15,6 @@ const MODELS = [['', 'Hesap varsayılanı'], ['opus', 'Opus'], ['sonnet', 'Sonne
 const EFFORTS = [['', 'Model varsayılanı'], ['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek'], ['xhigh', 'Çok yüksek'], ['max', 'En yüksek']];
 // Skill listesinde ölçülen oran: 16,2k karakter kapatınca istek başına ~5,4k token düştü.
 const CHARS_PER_TOK = 3;
-// Yetenek grupları (services/caps.js inventory türleri; panel: depodaki skills/).
-const CAP_GROUPS = [['plugin', 'Eklentiler'], ['skill', 'Hesap skill\'leri'], ['project', 'Proje skill\'leri'], ['synced', 'claude.ai skill\'leri'], ['bundled', 'Claude Code yerleşik skill\'leri'], ['mcp', 'MCP sunucuları'], ['panel', 'Panel skill\'leri']];
 
 let rowSeq = 0;
 const newRow = (roleId, accountId, extra = {}) => ({
@@ -85,7 +83,7 @@ const SetupView = {
     root.addEventListener('input', (e) => this.onInput(e));
     root.addEventListener('change', (e) => this.onInput(e, true));
     root.addEventListener('click', (e) => this.onClick(e));
-    // Satırların "Talimat ve yetenekler" bölümü yeniden çizimde açık kalsın.
+    // Satırların "Talimat" bölümü yeniden çizimde açık kalsın.
     this.openMore = new Set();
     root.addEventListener('toggle', (e) => {
       const d = e.target.closest && e.target.closest('details.row-more');
@@ -100,41 +98,15 @@ const SetupView = {
     api('GET', '/api/caps').then((c) => { this.capsData = c; if ($('#setup')) this.render(); }).catch(() => {});
   },
 
-  // Yetenek kataloğu: hesaplarda kurulu olanlar ve depodaki skill'ler, satırdaki anahtar biçimiyle.
+  // Yetenek kataloğu: yalnızca optimize sonucunun skill açıklaması token farkını hesaplamak için (anahtar + karakter sayısı).
   capCatalog() {
     const c = this.capsData;
     if (!c) return [];
     return [
       // Başka projenin klasöründeki skill bu projede açılan oturuma zaten gelmez.
-      ...(c.inventory || []).filter((x) => x.kind !== 'project' || (x.projects || []).includes(this.project.path)).map((x) => ({
-        key: x.key, kind: x.kind, group: x.kind, name: x.kind === 'synced' ? x.name.replace(/^[^:]+:/, '') : x.name,
-        desc: x.description || '', chars: x.chars || 0, hooks: !!x.hooks,
-      })),
-      ...(c.skills || []).map((k) => ({ key: `pskill:${k.name}`, kind: 'skill', group: 'panel', name: k.name, desc: k.description || '', chars: 0 })),
+      ...(c.inventory || []).filter((x) => x.kind !== 'project' || (x.projects || []).includes(this.project.path)).map((x) => ({ key: x.key, chars: x.chars || 0 })),
+      ...(c.skills || []).map((k) => ({ key: `pskill:${k.name}`, chars: 0 })),
     ];
-  },
-
-  // Satırın yetenekleri türüne göre gruplanır; her grup tek tıkla açılıp kapatılabilir.
-  capsBlock(r, mk, om) {
-    const catalog = this.capCatalog();
-    if (!catalog.length) return '';
-    const tok = (n) => `~${n >= 1000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n)} tok`;
-    const onList = catalog.filter((x) => this.capOn(r, x.key));
-    const onTok = onList.reduce((a, x) => a + x.chars / CHARS_PER_TOK, 0);
-    const groups = CAP_GROUPS.map(([g, label]) => [g, label, catalog.filter((x) => x.group === g)]).filter(([, , l]) => l.length);
-    return `
-              <div class="field"${om('caps')}><span class="lbl">Yetenekler <span class="note">${onList.length}/${catalog.length} açık${onTok ? ` · açık skill açıklamaları her istekte ${tok(onTok)}` : ''}${r.caps.on.length || r.caps.off.length ? ' · bu satıra özel ayar var' : ''}</span></span>
-                ${groups.map(([g, label, list]) => {
-                const n = list.filter((x) => this.capOn(r, x.key)).length;
-                const t = list.filter((x) => this.capOn(r, x.key)).reduce((a, x) => a + x.chars / CHARS_PER_TOK, 0);
-                return `
-                <div class="cap-group">
-                  <div class="cap-group-head"><span>${esc(label)}</span><span class="note">${n}/${list.length} açık${t ? ` · ${tok(t)}` : ''}</span><span class="grow"></span>
-                    ${n ? `<button type="button" class="btn small ghost" data-act="cap-group" data-group="${g}" data-on="false">hepsini kapat</button>` : ''}
-                    ${n < list.length ? `<button type="button" class="btn small ghost" data-act="cap-group" data-group="${g}" data-on="true">hepsini aç</button>` : ''}</div>
-                  <div class="cap-chips">${list.map((x) => `<label class="cap-chip" data-on="${this.capOn(r, x.key)}"${(mk.capKeys || []).includes(x.key) ? ' data-opt="true"' : ''} title="${esc(`${x.desc}${x.hooks ? ' · Kancası var: kapatınca arka planda yaptığı iş de durur.' : ''}`.slice(0, 400))}"><input type="checkbox" data-f="cap" value="${esc(x.key)}" ${this.capOn(r, x.key) ? 'checked' : ''}>${esc(x.name)}${x.chars ? `<span class="note">${tok(x.chars / CHARS_PER_TOK)}</span>` : ''}${x.hooks ? '<span class="note">kanca</span>' : ''}</label>`).join('')}</div>
-                </div>`;
-              }).join('')}</div>`;
   },
 
   // Rolün varsayılan olarak aldığı yetenekler (services/caps.js roleKeys ile aynı kural); anlık rol yalnızca globalleri alır.
@@ -274,8 +246,6 @@ const SetupView = {
       } else if (f === 'talkAll') {
         row.talkAll = value;
         this.form.linkStyle = 'elle';
-      } else if (f === 'cap') {
-        this.setCap(row, el.value, el.checked);
       } else if (f === 'prompt') {
         row.prompt = value;
         row.promptManual = true;
@@ -298,7 +268,7 @@ const SetupView = {
     }
     if (f !== 'flowNote') this.syncFlow();
     // Yapıyı değiştiren seçimlerde (rol, hesap, grup izni) form yeniden çizilir; yazı alanlarında çizilmez ki imleç kaybolmasın.
-    if (structural && (f === 'roleId' || f === 'accountId' || f === 'permissionMode' || f === 'cap' || f === 'linkStyle' || f === 'reportsTo' || f === 'talkAll')) this.render();
+    if (structural && (f === 'roleId' || f === 'accountId' || f === 'permissionMode' || f === 'linkStyle' || f === 'reportsTo' || f === 'talkAll')) this.render();
     else this.renderSide();
   },
 
@@ -311,13 +281,6 @@ const SetupView = {
       this.form.rows.push(r);
       this.autoLinks();
       this.syncFlow();
-      this.render();
-    } else if (a === 'cap-group') {
-      const row = this.form.rows.find((r) => r.key === btn.closest('[data-key]').dataset.key);
-      if (!row) return;
-      const on = btn.dataset.on === 'true';
-      for (const x of this.capCatalog().filter((c) => c.group === btn.dataset.group)) this.setCap(row, x.key, on);
-      this.openMore.add(row.key);
       this.render();
     } else if (a === 'remove') {
       const key = btn.closest('[data-key]').dataset.key;
@@ -414,8 +377,6 @@ const SetupView = {
       if (p.caps) {
         for (const k of p.caps.on) this.setCap(row, k, true);
         for (const k of p.caps.off) this.setCap(row, k, false);
-        m.caps = p.why.caps;
-        m.capKeys = [...p.caps.on, ...p.caps.off];
       }
     }
     // Optimizer'ın çıkardığı ve eklediği üyeler; çıkarılanın skill bağlamı da kazanca sayılır.
@@ -493,7 +454,6 @@ const SetupView = {
       // Optimizasyonun değiştirdiği alanlar işaretlenir; gerekçe üzerine gelince görünür.
       const mk = (this.opt && this.opt.marks[r.key]) || {};
       const om = (k) => (k in mk ? ` data-opt="true" title="Optimize: ${esc(mk[k] || 'değiştirildi')}"` : '');
-      const capsHtml = this.capsBlock(r, mk, om);
       return `
           <div class="card row-card" data-key="${esc(r.key)}">
             <div class="row-top">
@@ -529,13 +489,11 @@ const SetupView = {
                   <input id="cl-${r.key}" data-f="customLabel" value="${esc(r.customLabel)}" placeholder="güvenlik denetçisi" maxlength="40"></div>
               </div>
               <div class="field"${om('prompt')}><label for="cp-${r.key}">Rol talimatı</label>
-                <textarea id="cp-${r.key}" data-f="customPrompt" rows="2" placeholder="Bu oturum ne yapsın, ne yapmasın?">${esc(r.customPrompt)}</textarea></div>
-              ${capsHtml ? `<details class="row-more"${'caps' in mk || this.openMore.has(r.key) ? ' open' : ''}><summary>Yetenekler</summary>${capsHtml}</details>` : ''}` : `
-              <details class="row-more"${'prompt' in mk || 'caps' in mk || this.openMore.has(r.key) ? ' open' : ''}>
-                <summary>Talimat ve yetenekler${r.prompt != null ? ' <span class="badge">bu ekibe özel talimat</span>' : ''}</summary>
+                <textarea id="cp-${r.key}" data-f="customPrompt" rows="2" placeholder="Bu oturum ne yapsın, ne yapmasın?">${esc(r.customPrompt)}</textarea></div>` : `
+              <details class="row-more"${'prompt' in mk || this.openMore.has(r.key) ? ' open' : ''}>
+                <summary>Talimat${r.prompt != null ? ' <span class="badge">bu ekibe özel talimat</span>' : ''}</summary>
                 <div class="field"${om('prompt')}><label for="rp-${r.key}">Görevler (yalnızca bu grupta; rolün kayıtlı görevleri değişmez, persona ve sınırlar aynen kalır)</label>
                   <textarea id="rp-${r.key}" data-f="prompt" rows="6">${esc(this.rolePromptOf(r))}</textarea></div>
-                ${capsHtml}
               </details>`}
             <div class="links"${om('links')}>
               <label class="check"><input type="checkbox" data-f="talkAll" ${r.talkAll ? 'checked' : ''}>herkesle konuşur</label>

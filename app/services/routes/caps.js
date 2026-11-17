@@ -1,21 +1,12 @@
-// Yetenekler: liste, hesaptaki MCP'yi deneme, rollere yetenek verme / kapatma.
-const { testMcp } = require('../setup/caps');
+// Yetenekler: liste, rollere yetenek verme / kapatma.
 const { settings, caps, HttpError } = require('../panel/context');
 const { route, readBody } = require('../panel/http');
 
 function capsState() {
-  return { ...caps.load(), inventory: caps.inventory(settings.accounts).map(({ config, ...x }) => x) };
+  return { ...caps.load(), inventory: caps.inventory(settings.accounts) };
 }
 
 route('GET', '/api/caps', async () => capsState());
-
-// Hesaplarda kurulu bir MCP'yi dener; tool adlarını döndürür.
-route('POST', '/api/caps/test', async (req) => {
-  const body = await readBody(req);
-  const cfg = body.key && (caps.inventory(settings.accounts).find((x) => x.key === body.key) || {}).config;
-  if (!cfg) throw new HttpError(404, 'MCP bulunamadı.');
-  return testMcp(cfg);
-});
 
 route('PUT', '/api/caps/role', async (req) => {
   const body = await readBody(req);

@@ -106,8 +106,6 @@ const { makeDataDir, startPanel, wait, until } = require('./lib');
     await hit('PUT', '/api/caps/role', { key: 'pskill:security-and-hardening', roleId: 'coder', on: false });
     await hit('PUT', '/api/caps/role', { keys: ['skill:dataviz'], roleId: 'coder', on: false });
     await hit('PUT', '/api/caps/role', { keys: ['skill:dataviz'], roleId: 'coder', on: true });
-    // MCP sınaması: hesapta olmayan MCP 404 (500 değil).
-    await hit('POST', '/api/caps/test', { key: 'mcp:yok-boyle-mcp' });
 
     // Windows başlangıcı: durum tersine çevrilip eski haline getirilir (kullanıcının ayarı değişmez).
     const auto = (await hit('GET', '/api/state')).autostart;

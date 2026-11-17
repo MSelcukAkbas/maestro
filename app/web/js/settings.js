@@ -1,4 +1,4 @@
-// Maestro arayüzü · Ayarlar: hesaplar, roller, yetenekler, genel, sistem.
+// Maestro arayüzü · Ayarlar: hesaplar, roller, genel, sistem.
 // web/js/ altındaki dosyalar index.html'deki sırayla yüklenen klasik script'lerdir; üst düzey bildirimler ortak
 // global kapsamdadır. Yüklenirken çalışan kod yalnızca kendinden önceki dosyaları kullanabilir.
 'use strict';
@@ -7,7 +7,7 @@
 const COLORS = [['blue', 'Mavi'], ['amber', 'Turuncu'], ['violet', 'Mor'], ['green', 'Yeşil']];
 
 const SETTINGS_TABS = [
-  ['hesaplar', 'Hesaplar'], ['roller', 'Roller'], ['yetenekler', 'Yetenekler'],
+  ['hesaplar', 'Hesaplar'], ['roller', 'Roller'],
   ['genel', 'Genel'], ['sistem', 'Sistem'],
 ];
 // "Ayarları kaydet" ile kaydedilen sekmeler; diğerlerindeki işlemler hemen uygulanır.
@@ -35,7 +35,6 @@ const SettingsView = {
     // Rol sayfasındaki yeteneklerin kullanım sayıları (rolId → { oturum, keys } | { loading } | { error }).
     this.capUse = {};
     this.caps = null;
-    this.capTests = {};
     app.innerHTML = '<div class="page" id="settings"></div>';
     const root = $('#settings');
     root.addEventListener('input', (e) => this.onInput(e));
@@ -51,7 +50,7 @@ const SettingsView = {
     } catch (err) {
       this.caps = { error: err.message };
     }
-    if ($('#settings') && ['yetenekler', 'roller'].includes(this.tab)) this.renderBody();
+    if ($('#settings') && this.tab === 'roller') this.renderBody();
   },
 
   async loadCapUse(rid) {
@@ -73,10 +72,6 @@ const SettingsView = {
   onInput(e) {
     const el = e.target;
     if (el.dataset.cap && e.type === 'change') return this.toggleCap(el);
-    if (el.id === 'cap-q') {
-      this.capQuery = el.value;
-      return this.renderCapList();
-    }
     const f = el.dataset.f;
     if (!f) return;
     const [list, idx, key] = f.split('.');
@@ -84,23 +79,6 @@ const SettingsView = {
     if (key) this.model[list][Number(idx)][key] = val;
     else this.model[f] = val;
     this.setDirty();
-  },
-
-  renderCapList() {
-    const el = $('#cap-list');
-    if (el) el.innerHTML = this.capList();
-  },
-
-  // Bir yeteneği bütün rollerde açar / kapatır (rol başına bir istek; uç noktası rol başına çalışır).
-  async setCapAllRoles(key, on) {
-    let r = null;
-    for (const role of state.settings.roles) {
-      r = await act(() => api('PUT', '/api/caps/role', { key, roleId: role.id, on }));
-      if (!r) break;
-      this.caps = r;
-    }
-    if (r) toast(on ? 'Bütün rollerde açıldı.' : 'Bütün rollerde kapatıldı.');
-    this.renderCapList();
   },
 
   async toggleCap(el) {
@@ -112,7 +90,6 @@ const SettingsView = {
     if (r) {
       this.caps = r;
       if (grp) this.renderBody();
-      else if (this.tab === 'yetenekler') this.renderCapList();
     } else el.checked = !el.checked;
     el.disabled = false;
   },
@@ -215,18 +192,6 @@ const SettingsView = {
         token = r.token;
         store(TOKEN_KEY, token);
       }
-    } else if (a === 'cap-tab') {
-      this.capTab = b.dataset.tab;
-      this.renderCapList();
-    } else if (a === 'cap-toggle') {
-      const k = b.dataset.key;
-      if (this.capOpen.has(k)) this.capOpen.delete(k);
-      else this.capOpen.add(k);
-      this.renderCapList();
-    } else if (a === 'cap-all') {
-      this.setCapAllRoles(b.dataset.key, b.dataset.on === '1');
-    } else if (a === 'cap-test') {
-      this.testCap(b.dataset.key);
     }
   },
 
@@ -239,26 +204,6 @@ const SettingsView = {
     window.scrollTo(0, 0);
     const focus = $(id ? '#set-body h2' : '#set-body .role-sum');
     if (focus) focus.focus({ preventScroll: true });
-  },
-
-  // Hesaptaki MCP sunucusuna bağlanıp tool listesini alır; sonuç yetenek satırında gösterilir.
-  async testCap(key) {
-    this.capTests[key] = { running: true };
-    this.renderBody();
-    try {
-      this.capTests[key] = await api('POST', '/api/caps/test', { key });
-    } catch (err) {
-      this.capTests[key] = { ok: false, error: err.message };
-    }
-    if ($('#settings') && this.tab === 'yetenekler') this.renderBody();
-  },
-
-  testLine(slot) {
-    const t = this.capTests[slot];
-    if (!t) return '';
-    if (t.running) return '<div class="cap-test note">Bağlanılıyor…</div>';
-    if (t.ok) return `<div class="cap-test ok">✓ Çalışıyor · ${t.tools.length} tool${t.tools.length ? `: <span class="mono">${esc(t.tools.slice(0, 12).join(', '))}${t.tools.length > 12 ? '…' : ''}</span>` : ''} · ${t.ms} ms</div>`;
-    return `<div class="cap-test err">✕ ${esc(t.error)}${t.stderr ? `<pre class="mono">${esc(t.stderr)}</pre>` : ''}</div>`;
   },
 
   // ---------- çizim ----------
@@ -290,8 +235,7 @@ const SettingsView = {
     const body = $('#set-body');
     if (!body) return;
     const fn = {
-      hesaplar: this.tabAccounts, roller: this.tabRoles, yetenekler: this.tabCaps,
-      genel: this.tabGeneral, sistem: this.tabSystem,
+      hesaplar: this.tabAccounts, roller: this.tabRoles, genel: this.tabGeneral, sistem: this.tabSystem,
     }[this.tab];
     body.innerHTML = fn.call(this);
   },
@@ -441,7 +385,7 @@ const SettingsView = {
 `;
   },
 
-  // Rol sayfasındaki yetenek listesi: Yetenekler sekmesindeki işaretlerin yalnızca bu rol için olanı (aynı istek).
+  // Rol sayfasındaki yetenek listesi: işaretler hemen kaydedilir (PUT /api/caps/role).
   roleCapsEditor(rid) {
     if (!state.settings.roles.some((x) => x.id === rid)) return '<p class="note">Rolü kaydedince yeteneklerini buradan seçebilirsin.</p>';
     const c = this.caps;
@@ -494,129 +438,6 @@ const SettingsView = {
         ${card('Panel skill\'leri', panel, 'Panelle gelen (depodaki skills/); yalnızca işaretli rollere verilir.')}
         ${card('Hesaplarda kurulu olanlar', global, 'İşareti kaldırınca bu roldeki oturumlarda kapanır; hesap ayarların değişmez.')}
         ${seen}`;
-  },
-
-  // Rol işaret kutuları: panel skill'inde açık roller, global olanda kapatılmamış roller işaretli.
-  roleChecks(key, isOn) {
-    return `<div class="rchips">${state.settings.roles.map((r) => `
-        <label class="rchip"><input type="checkbox" data-cap="${esc(key)}" data-role="${esc(r.id)}" ${isOn(r.id) ? 'checked' : ''}>
-          <span class="rdot" style="background: ${roleColor({ roleId: r.id, roleLabel: r.label })}"></span>${esc(r.short || r.label)}</label>`).join('')}</div>`;
-  },
-
-  // Yetenekler: tür sekmeleri + arama; her yetenek tek satır, tıklayınca açılır (açıklama, işlemler, rol işaretleri).
-  tabCaps() {
-    const c = this.caps;
-    if (!c) return '<div class="note">Yetenekler yükleniyor…</div>';
-    if (c.error) return `<div class="empty">Yetenekler alınamadı: ${esc(c.error)}</div>`;
-    const unsaved = this.dirty ? '<p class="note warn-note">Rollerde kaydedilmemiş değişiklik var; yeni ya da yeniden adlandırılan roller kaydedince burada görünür.</p>' : '';
-    return `
-        <p class="note">Panel skill'leri (depodaki skills/) yalnızca işaretli rollere verilir. Global olanlar hesaplarda kurulu; işareti kaldırdığın rolde o oturumlar için kapanır, hesap ayarların değişmez. Değişiklik yeni açılan ya da yenilenen oturumda geçerli olur (devam ettirilen oturumda skill listesi bir sonraki compact'tan sonra).</p>
-        ${unsaved}
-        <div class="capx-bar">
-          <input type="search" id="cap-q" placeholder="Yetenek ara (ad ya da açıklama)" value="${esc(this.capQuery || '')}" aria-label="Yetenek ara">
-        </div>
-        <div id="cap-list">${this.capList()}</div>`;
-  },
-
-  // Bütün yetenekler tek biçimde: { key, tab, name, badges, desc, mono, tools (açılınca), isOn(rid), chars }.
-  capItems() {
-    const c = this.caps;
-    const inv = c.inventory || [];
-    const offOf = (key) => c.globalOff[key] || [];
-    const globalOn = (key) => (rid) => !offOf(key).includes(rid);
-    const accs = (x) => `<span class="note">hesap: ${esc(x.accounts.join(', '))}</span>`;
-    const globalSkillNames = new Set(inv.filter((x) => x.kind === 'skill').map((x) => x.name));
-    return [
-      ...inv.filter((x) => x.kind === 'mcp').map((x) => ({
-        key: x.key, tab: 'mcp', name: x.name, mono: true, isOn: globalOn(x.key), desc: x.description,
-        badges: '<span class="badge">global</span>', tools: `<button class="btn small ghost" data-act="cap-test" data-key="${esc(x.key)}">Dene</button>${accs(x)}`,
-      })),
-      ...c.skills.map((s) => ({
-        key: `pskill:${s.name}`, tab: 'skill', name: s.name, isOn: (rid) => s.roles.includes(rid), desc: s.description,
-        badges: `<span class="badge acc-green" title="Panelle gelen skill (depodaki skills/ klasörü); panelden düzenlenmez. Varsayılan roller: ${esc((s.defaults || []).join(', ') || 'yok')}">panel</span>`
-          + (globalSkillNames.has(s.name) ? '<span class="badge warn" title="Global skill ile aynı ad; o rolde global olanı kapatırsan bu da gizlenir">ad çakışıyor</span>' : ''),
-      })),
-      ...inv.filter((x) => x.kind === 'skill').map((x) => ({
-        key: x.key, tab: 'skill', name: x.name, isOn: globalOn(x.key), desc: x.description, badges: '<span class="badge">global</span>', tools: accs(x),
-      })),
-      ...inv.filter((x) => x.kind === 'plugin').map((x) => ({
-        key: x.key, tab: 'plugin', name: x.name, isOn: globalOn(x.key), desc: x.description, chars: x.chars,
-        badges: `<span class="badge">global</span>${x.hooks ? '<span class="badge warn" title="Kapatınca arka planda yaptığı iş de durur">kancalı</span>' : ''}`,
-        tools: `<span class="note mono">${esc(x.id)}</span>${accs(x)}${x.skills ? `<span class="note">skill'leri: ${esc(x.skills.join(', '))}</span>` : ''}`,
-      })),
-      ...['synced', 'project', 'bundled'].flatMap((kind) => inv.filter((x) => x.kind === kind).map((x) => ({
-        key: x.key, tab: kind, name: x.name, isOn: globalOn(x.key), desc: x.description, chars: x.chars, badges: '',
-        tools: x.projects ? `<span class="note">proje: ${esc(x.projects.join(', '))}</span>` : '',
-      }))),
-    ];
-  },
-
-  capList() {
-    const TABS = [
-      ['mcp', 'MCP', 'Hesaplarda kurulu MCP sunucuları. Değişiklik yeni açılan ya da yeniden başlatılan oturumda geçerli olur.'],
-      ['skill', 'Skill', 'Panelle gelen (depodaki skills/) ve hesaplarda kurulu skill\'ler.'],
-      ['plugin', 'Eklenti', 'Eklenti kapatılınca içindeki MCP\'ler ve skill\'ler birlikte kapanır.'],
-      ['synced', 'claude.ai', 'claude.ai hesabından eşitlenen skill\'ler. Açıklamaları her istekte bağlama girer; rolün kullanmayacaklarını kapat.'],
-      ['project', 'Proje', 'Proje klasörlerindeki .claude/skills; yalnızca o projede açılan oturumlarda görünür.'],
-      ['bundled', 'Yerleşik', 'Claude Code ile gelen skill\'ler. Liste oturum kayıtlarından öğrenilir; yeni sürümde gelen skill bir oturum açılınca burada görünür.'],
-    ];
-    const roles = state.settings.roles;
-    const q = (this.capQuery || '').trim().toLocaleLowerCase('tr');
-    const all = this.capItems();
-    const hits = q ? all.filter((x) => `${x.name} ${x.desc || ''}`.toLocaleLowerCase('tr').includes(q)) : all;
-    const count = (t) => hits.filter((x) => x.tab === t).length;
-    // Proje / claude.ai / yerleşik hiç yoksa sekmesi gösterilmez; aramada seçili sekme boşsa ilk dolu sekmeye geçilir.
-    const tabs = TABS.filter(([t]) => ['mcp', 'skill', 'plugin'].includes(t) || all.some((x) => x.tab === t));
-    let tab = this.capTab || 'mcp';
-    if (!tabs.some(([t]) => t === tab) || (q && !count(tab))) tab = (tabs.find(([t]) => count(t)) || tabs[0])[0];
-    const list = hits.filter((x) => x.tab === tab);
-    const open = this.capOpen || (this.capOpen = new Set());
-    const tok = (chars) => (chars ? `<span class="note">~${Math.round(chars / CHARS_PER_TOK)} tok</span>` : '');
-    const rows = list.map((x) => {
-      const on = roles.filter((r) => x.isOn(r.id)).length;
-      const isOpen = open.has(x.key);
-      return `
-          <div class="capx${isOpen ? ' open' : ''}">
-            <button class="capx-head" data-act="cap-toggle" data-key="${esc(x.key)}" aria-expanded="${isOpen}">
-              <span class="capx-caret" aria-hidden="true">▸</span>
-              <span class="cap-name mono">${esc(x.name)}</span>${x.badges}
-              <span class="capx-sum">${esc(x.desc || '')}</span>
-              ${tok(x.chars)}
-              <span class="capx-on${on === 0 ? ' off' : ''}" title="Bu yetenek ${on} rolde açık">${on}/${roles.length} rol</span>
-            </button>
-            ${isOpen ? `
-            <div class="capx-body">
-              ${x.desc ? `<div class="cap-desc${x.mono ? ' mono' : ''}">${esc(x.desc)}</div>` : ''}
-              ${x.tools ? `<div class="cap-head">${x.tools}</div>` : ''}
-              ${this.testLine(x.key)}
-              ${this.roleChecks(x.key, x.isOn)}
-              <div class="cap-head">
-                <button class="btn small ghost" data-act="cap-all" data-key="${esc(x.key)}" data-on="1">Bütün rollerde aç</button>
-                <button class="btn small ghost" data-act="cap-all" data-key="${esc(x.key)}" data-on="0">Bütün rollerde kapat</button>
-              </div>
-            </div>` : ''}
-          </div>`;
-    });
-    const note = TABS.find(([t]) => t === tab)[2];
-    // claude.ai / proje / yerleşik skill'ler kalabalık: rol başına "bu türün hepsi" satırı listenin başında.
-    let group = '';
-    if (['synced', 'project', 'bundled'].includes(tab) && !q) {
-      const same = all.filter((x) => x.tab === tab);
-      const total = Math.round(same.reduce((a, x) => a + (x.chars || 0), 0) / CHARS_PER_TOK);
-      group = `
-          <div class="capx capx-group">
-            <div class="capx-body">
-              <div class="cap-head"><span class="cap-name">Bu türün hepsi</span><span class="note">hepsi açıkken her istekte ~${total} tok · işareti kaldırınca o rolde hepsi kapanır; en az biri açıksa işaretli görünür</span></div>
-              ${this.roleChecks(`group:${tab}`, (rid) => same.some((x) => x.isOn(rid)))}
-            </div>
-          </div>`;
-    }
-    return `
-        <div class="seg capx-tabs" role="group" aria-label="Yetenek türü">
-          ${tabs.map(([t, label]) => `<button data-act="cap-tab" data-tab="${t}" aria-pressed="${t === tab}">${label} <span class="note">${count(t)}</span></button>`).join('')}
-        </div>
-        <p class="note">${note}</p>
-        <div class="card cap-list">${group}${rows.join('') || `<div class="note" style="padding: 12.5px 14.5px">${q ? 'Aramaya uyan yetenek yok.' : 'Bu türde yetenek yok.'}</div>`}</div>`;
   },
 
   tabGeneral() {

@@ -3,7 +3,6 @@
 // Hiçbiri hesapların kendi ayarlarına yazılmaz; her şey oturum açılırken ona özel dosyalarla verilir.
 const fs = require('fs');
 const path = require('path');
-const { spawn, execFile } = require('child_process');
 const { APP_ROOT } = require('../core/paths');
 const { writeJsonAt } = require('../core/store');
 const prompts = require('../core/prompts');
@@ -22,15 +21,6 @@ const ROLE_SKILLS = { map: () => prompts.skillRoles(), set: (name, roles) => pro
 // Claude Code MCP tool adlarında sunucu adının harf, rakam, _ ve - dışındaki karakterleri _ olur.
 function mcpPrefix(name) {
   return `mcp__${String(name).replace(/[^A-Za-z0-9_-]/g, '_')}`;
-}
-
-// MCP ayarlarındaki ${VAR} ve ${VAR:-varsayılan} yazımı; Claude Code da aynı şekilde açar.
-function expandEnv(s, env = process.env) {
-  return String(s).replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (all, name, def) => {
-    const v = env[name];
-    if (v != null && v !== '') return v;
-    return def != null ? def : all;
-  });
 }
 
 function readJsonFile(p) {
@@ -197,7 +187,7 @@ class Caps {
       for (const [n, cfg] of Object.entries(cj.mcpServers || {})) {
         if (n === RESERVED_MCP) continue;
         const description = cfg.url ? cfg.url : [cfg.command, ...(cfg.args || [])].filter(Boolean).join(' ');
-        add(`mcp:${n}`, { kind: 'mcp', name: n, description, config: cfg }, a.id);
+        add(`mcp:${n}`, { kind: 'mcp', name: n, description }, a.id);
       }
     }
     // Oturumlarda görülen skill'ler: Claude Code'un yerleşik skill'leri (bundled) ve claude.ai'den gelenler (synced,
@@ -312,125 +302,4 @@ class Caps {
   }
 }
 
-// ---------- "Dene": sunucuya bağlanıp tool listesini çekme ----------
-
-const INIT = {
-  jsonrpc: '2.0', id: 1, method: 'initialize',
-  params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'maestro-test', version: '1' } },
-};
-const TEST_TIMEOUT = 20000;
-
-function killTree(child) {
-  if (!child || child.exitCode != null) return;
-  execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
-}
-
-function testStdio(cfg) {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    for (const [k, v] of Object.entries(cfg.env || {})) env[k] = expandEnv(v);
-    let child;
-    const started = Date.now();
-    let stderr = '';
-    let buf = '';
-    let done = false;
-    const finish = (r) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      killTree(child);
-      resolve({ ...r, ms: Date.now() - started, stderr: stderr.trim().slice(-1500) });
-    };
-    const timer = setTimeout(() => finish({ ok: false, error: `${TEST_TIMEOUT / 1000} saniyede yanıt gelmedi.` }), TEST_TIMEOUT);
-    const command = expandEnv(cfg.command);
-    const args = (cfg.args || []).map((a) => expandEnv(a));
-    // npx gibi .cmd komutları Windows'ta doğrudan açılamaz; o durumda cmd.exe üzerinden denenir.
-    const start = (viaCmd) => {
-      try {
-        child = viaCmd
-          ? spawn('cmd.exe', ['/d', '/c', command, ...args], { env, windowsHide: true })
-          : spawn(command, args, { env, windowsHide: true });
-      } catch (err) {
-        if (!viaCmd) return start(true);
-        return finish({ ok: false, error: err.message });
-      }
-      const c = child;
-      c.stdin.on('error', () => {});
-      c.on('error', (err) => {
-        if (c !== child) return;
-        if (!viaCmd && (err.code === 'ENOENT' || err.code === 'EINVAL')) return start(true);
-        finish({ ok: false, error: err.message });
-      });
-      c.on('exit', (code) => setTimeout(() => {
-        if (c === child) finish({ ok: false, error: `Sunucu kapandı (çıkış kodu ${code}).` });
-      }, 200));
-      child.stderr.on('data', (d) => { stderr += d; if (stderr.length > 20000) stderr = stderr.slice(-10000); });
-      child.stdout.on('data', onData);
-      send(INIT);
-    };
-    const send = (msg) => { try { child.stdin.write(JSON.stringify(msg) + '\n'); } catch {} };
-    const onData = (d) => {
-      buf += d;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (!line) continue;
-        let msg;
-        try { msg = JSON.parse(line); } catch { continue; }
-        if (msg.id === 1) {
-          if (msg.error) return finish({ ok: false, error: msg.error.message || 'initialize hatası' });
-          send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-          send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-        } else if (msg.id === 2) {
-          if (msg.error) return finish({ ok: false, error: msg.error.message || 'tools/list hatası' });
-          return finish({ ok: true, tools: (msg.result && msg.result.tools || []).map((t) => t.name) });
-        }
-      }
-    };
-    start(false);
-  });
-}
-
-// Streamable HTTP: yanıt düz JSON ya da olay akışı (text/event-stream) olabilir.
-async function testHttp(cfg) {
-  const started = Date.now();
-  const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
-  for (const [k, v] of Object.entries(cfg.headers || {})) headers[k] = expandEnv(v);
-  const url = expandEnv(cfg.url);
-  const call = async (msg) => {
-    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(msg), signal: AbortSignal.timeout(TEST_TIMEOUT) });
-    const sid = res.headers.get('mcp-session-id');
-    if (sid) headers['mcp-session-id'] = sid;
-    if (msg.id == null) return null;
-    if (!res.ok) throw new Error(`HTTP ${res.status}${res.status === 401 ? ' (yetki: header / token eksik ya da yanlış)' : ''}`);
-    const text = await res.text();
-    if ((res.headers.get('content-type') || '').includes('text/event-stream')) {
-      for (const line of text.split(/\r?\n/)) {
-        if (!line.startsWith('data:')) continue;
-        try {
-          const m = JSON.parse(line.slice(5).trim());
-          if (m.id === msg.id) return m;
-        } catch {}
-      }
-      throw new Error('Olay akışında yanıt bulunamadı.');
-    }
-    return JSON.parse(text);
-  };
-  try {
-    const init = await call(INIT);
-    if (init.error) throw new Error(init.error.message || 'initialize hatası');
-    await call({ jsonrpc: '2.0', method: 'notifications/initialized' });
-    const list = await call({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-    if (list.error) throw new Error(list.error.message || 'tools/list hatası');
-    return { ok: true, tools: (list.result && list.result.tools || []).map((t) => t.name), ms: Date.now() - started };
-  } catch (err) {
-    return { ok: false, error: err.name === 'TimeoutError' ? `${TEST_TIMEOUT / 1000} saniyede yanıt gelmedi.` : err.message, ms: Date.now() - started };
-  }
-}
-
-function testMcp(cfg) {
-  return cfg.type === 'http' || (cfg.url && !cfg.command) ? testHttp(cfg) : testStdio(cfg);
-}
-
-module.exports = { Caps, testMcp, mcpPrefix, RESERVED_MCP };
+module.exports = { Caps, mcpPrefix, RESERVED_MCP };
