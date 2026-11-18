@@ -1,7 +1,7 @@
 {
   "label": "Araştırma",
   "short": "araştırma",
-  "order": 9,
+  "order": 6,
   "model": "haiku",
   "effort": "low",
   "ctxWarn": 150000,

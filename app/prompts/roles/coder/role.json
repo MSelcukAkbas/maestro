@@ -1,6 +1,6 @@
 {
-  "label": "Coder (genel)",
-  "short": "coder",
+  "label": "Geliştirici",
+  "short": "geliştirici",
   "order": 2,
   "model": "sonnet",
   "effort": "medium",
@@ -8,6 +8,9 @@
   "ctxHigh": 500000,
   "sessiz": true,
   "skills": [
-    "incremental-implementation"
+    "incremental-implementation",
+    "api-and-interface-design",
+    "frontend-ui-engineering",
+    "android-app-engineering"
   ]
 }

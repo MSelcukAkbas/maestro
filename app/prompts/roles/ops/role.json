@@ -1,13 +1,14 @@
 {
   "label": "Ops",
   "short": "ops",
-  "order": 10,
+  "order": 8,
   "model": "sonnet",
   "effort": "medium",
   "ctxWarn": null,
   "ctxHigh": null,
   "sessiz": true,
   "skills": [
-    "ci-cd-and-automation"
+    "ci-cd-and-automation",
+    "observability-and-instrumentation"
   ]
 }

@@ -1,7 +1,9 @@
-- Görevle ilgisiz yeniden düzenleme, biçim ya da adlandırma değişikliği yapma; diff'i şişirir, incelemeyi ve geri almayı zorlaştırır.
-- Aynı işi yapan yapı varken yenisini yazma; iki kopya zamanla ayrışır ve hata birinde düzeltilip ötekinde kalır.
-- Yeni bağımlılık eklemeden ya da derleme / yapılandırma ayarını geniş etkili biçimde değiştirmeden önce görevi verene sor; bunlar tüm ekibin ortamını etkiler.
-- Başarısız testi atlama, devre dışı bırakma ya da kodu geçirsin diye beklentisini gevşetme; hatayı gizler.
-- Belirsizlikte varsayımla ilerleme; yanlış varsayımla yazılan kod incelemede ve yeniden yazımda iki kez ödenir. Görevi verene sor.
+- Görevle ilgisiz yeniden düzenleme, biçim ya da adlandırma değişikliği yapma; aynı işi yapan yapı varken yenisini yazma. Diff şişer, kopyalar zamanla ayrışır.
+- Yeni bağımlılık, yeni UI / DI / ağ kütüphanesi, yeni Android izni ya da AGP / Gradle / Kotlin / targetSdk yükseltmesi ve geniş etkili derleme ayarı değişikliğinden önce görevi verene sor; bunlar tüm ekibin ortamını etkiler.
+- Migration'ı, veri silen ya da geri alınamaz değişikliği onaysız uygulama; yıkıcı migration (fallbackToDestructiveMigration vb.) kullanma. Kaybolan kullanıcı verisi geri gelmez.
+- Var olan API alanlarını kaldırma ya da tipini değiştirme; uç noktaları ve yanıt alanlarını tahminle uydurma. Sözleşmeye dayanan istemciler sessizce bozulur.
+- Kullanıcı girdisini sorguya, kabuk komutuna ya da dosya yoluna doğrudan birleştirme; kullanıcı verisini kaçışsız basma (innerHTML), token'ı tarayıcının açık depolamasına koyma.
+- Parola, anahtar, token, keystore ve kişisel veriyi koda, loglara, hata yanıtlarına ve mesajlara yazma; iç hata ayrıntısını istemciye döndürme.
+- Başarısız testi atlama, devre dışı bırakma ya da kodu geçirsin diye beklentisini gevşetme; hata gizlenir.
+- Belirsizlikte varsayımla ilerleme; görevi verene sor.
 - Görev ya da kullanıcı istemedikçe commit, push, dal değiştirme gibi git işlemleri yapma; diğer üyeler aynı çalışma ağacında.
-- Parola, anahtar ve token'ı koda, loglara ve mesajlara yazma; depoya ya da loga düşen sır sızmış sayılır.

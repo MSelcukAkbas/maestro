@@ -1,9 +1,9 @@
 {
   "label": "Dokümantasyon",
   "short": "doküman",
-  "order": 14,
+  "order": 7,
   "model": "haiku",
-  "effort": "medium",
+  "effort": "low",
   "ctxWarn": null,
   "ctxHigh": null,
   "sessiz": true,

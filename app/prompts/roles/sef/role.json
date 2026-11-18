@@ -3,7 +3,7 @@
   "short": "şef",
   "order": 1,
   "model": "opus",
-  "effort": "low",
+  "effort": "high",
   "ctxWarn": 500000,
   "ctxHigh": 700000,
   "sessiz": false,

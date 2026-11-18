@@ -1,13 +1,14 @@
 {
-  "label": "Test / QA",
+  "label": "Test / Debug",
   "short": "test",
-  "order": 12,
+  "order": 5,
   "model": "sonnet",
   "effort": "medium",
   "ctxWarn": null,
   "ctxHigh": null,
   "sessiz": true,
   "skills": [
-    "test-driven-development"
+    "test-driven-development",
+    "debugging-and-error-recovery"
   ]
 }
