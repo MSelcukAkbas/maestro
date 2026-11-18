@@ -298,6 +298,8 @@ test('bekçi: bağlam eşikleri rol profili ve pencereyle sınırlanır', () => 
   assert.deepStrictEqual(ctxLimits({ roleId: 'coder' }, { fam: 'haiku' }, settings, cfg), { warn: 100000, high: 150000 });
   settings.roles[0].ctxWarn = 300000;
   assert.strictEqual(ctxLimits({ roleId: 'coder' }, { fam: 'sonnet' }, settings, cfg).warn, 300000);
+  // Silinmiş rol kimliği taşıyan eski üye genel eşiği alır.
+  assert.deepStrictEqual(ctxLimits({ roleId: 'silinmis' }, { fam: 'sonnet' }, settings, cfg), { warn: 250000, high: 500000 });
 });
 
 test('bekleyen değişiklik: uygulama anı ve istenen / gerçekleşen farkı', () => {
@@ -362,6 +364,9 @@ test('prompts: roller klasörlere yazılır, silinen rol kenara alınır, elle d
     out.custom = buildPrompt(g, g.sessions[2], { path: 'C:/p' }, []);
     const { quietOf } = require('./services/panel/prompt');
     out.quiet = [quietOf(g, g.sessions[0]), quietOf(g, g.sessions[1]), quietOf(g, { ...g.sessions[1], roleId: 'custom' }), quietOf({ sessions: [g.sessions[1]] }, g.sessions[1]), quietOf(g, mk('d', 'yeni-rol'))];
+    // Silinmiş rol kimliği taşıyan eski üye: istem çökmeden yazılır.
+    const gone = mk('e', 'silinmis-rol');
+    out.gone = buildPrompt({ ...g, sessions: [...g.sessions, gone] }, gone, { path: 'C:/p' }, []);
     out.solo = buildPrompt({ ...g, sessions: [g.sessions[1]] }, g.sessions[1], { path: 'C:/p' }, []);
     process.stdout.write(JSON.stringify(out));`;
   const r = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, env: { ...process.env, MAESTRO_PROMPTS: dir, MAESTRO_DATA: tmp('prompts-data') }, encoding: 'utf8' });
@@ -373,6 +378,7 @@ test('prompts: roller klasörlere yazılır, silinen rol kenara alınır, elle d
   assert.ok(o.skillsKept);
   assert.deepStrictEqual(o.skill, ['yeni-rol']);
   assert.strictEqual(o.manual, 'elle');
+  assert.match(o.gone, /\(talimat yok\)/);
   // "Salt okunur" permissions.json deny'ına yazılır; review'da bu araçlar kapalı.
   assert.deepStrictEqual(o.perm, { mode: '', allow: [], deny: ['Edit', 'Write', 'NotebookEdit'] });
   assert.strictEqual(o.newRole.readOnly, true);

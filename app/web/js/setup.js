@@ -147,7 +147,7 @@ const SetupView = {
   rowLabel(row, i) {
     if (row.roleId === 'custom') return row.customLabel || `#${i + 1}`;
     const r = this.roleOf(row);
-    return r ? r.short || r.label : `#${i + 1}`;
+    return r ? r.short || r.label : row.roleId || `#${i + 1}`;
   },
 
   namePreview(row, i) {
@@ -404,7 +404,7 @@ const SetupView = {
       ...removed.map((x) => ({ label: `${x.label} (çıkarıldı)`, before: x.tok, after: 0 })),
     ];
     // Model metinde satır anahtarı (r1, yeni_1) yazarsa rol adıyla değiştirilir.
-    const labels = new Map([...before.rows, ...f.rows].map((row) => [row.key, row.roleId === 'custom' ? row.customLabel : ((state.settings.roles.find((x) => x.id === row.roleId) || {}).label || row.key)]));
+    const labels = new Map([...before.rows, ...f.rows].map((row) => [row.key, row.roleId === 'custom' ? row.customLabel : ((state.settings.roles.find((x) => x.id === row.roleId) || {}).label || row.roleId || row.key)]));
     const unkey = (t) => String(t || '').replace(/\b(r\d+|yeni_\d+)\b/g, (k) => labels.get(k) || k);
     for (const x of [...added, ...removed]) x.why = unkey(x.why);
     this.opt = { before, marks, suggestions: (r.suggestions || []).map(unkey), costUSD: r.costUSD, account: r.account, turns: r.turns || 0, changed, tok, added, removed };
