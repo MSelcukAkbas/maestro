@@ -22,7 +22,7 @@ npm start                      # node services/index.js (canlı panel, port 7788
 node --test test/unit.test.js  # birim testleri (model çağırmaz). Node 24'te `node --test test/` klasör kabul etmez, hata verir
 node --test --test-name-pattern "<ad>" test/unit.test.js   # tek birim testi
 node test/agent.js             # ajan: services yeniden başlayınca oturum açık kalır, terminal akışı yeniden bağlanır (model çağırmaz)
-node test/smoke.js             # ~88 API çağrısı, 7799'da geçici veriyle; 500 yok, panel ayakta (SMOKE_PC=1 → open-pc de)
+node test/smoke.js             # ~67 API çağrısı, 7799 (TEST_PANEL_PORT)'da geçici veriyle; 500 yok, panel ayakta (SMOKE_PC=1 → open-pc de)
 node test/e2e.js [senaryo ...] # gerçek Claude oturumları açar, KOTA HARCAR (Haiku). Senaryolar: launch builtinskills paste settings teamcaps account optimize
 node --check services/<klasör>/<dosya>.js # hızlı sözdizimi kontrolü
 ```

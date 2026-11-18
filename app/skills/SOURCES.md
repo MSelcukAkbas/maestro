@@ -9,7 +9,7 @@ arasındaki farka bakılır, uyarlamalar korunarak elle aktarılır.
 ## Rol eşleştirmesi
 
 Panelin okuduğu eşleştirme rol klasörlerindedir (`prompts/roles/<rol>/role.json` "skills" listesi); bu tablo onun
-okunur hâlidir, değişince ikisi birlikte güncellenir. Kullanıcının Ayarlar → Yetenekler'de yaptığı rol değişikliği de
+okunur hâlidir, değişince ikisi birlikte güncellenir. Kullanıcının Ayarlar → Roller → rol sayfasında yaptığı rol değişikliği de
 aynı `role.json` dosyalarına yazılır.
 
 | Rol (id) | Skill | Kaynak |
