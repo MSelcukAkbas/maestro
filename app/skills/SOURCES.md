@@ -1,6 +1,6 @@
 # Skill kaynakları
 
-Bu klasördeki skill'ler panelle gelen, role özel genel bilgidir: projeden bağımsızdır, rolün alanını (ör. backend'e API
+Bu klasördeki skill'ler panelle gelen, role özel genel bilgidir: projeden bağımsızdır, rolün alanını (ör. geliştiriciye API
 tasarımı) anlatır. Projeye özel talimat ayrıdır (rol talimatı, kurulum optimizer'ı projeye göre düzenler).
 
 Dış kaynaklı skill'ler kopyalanıp panele uyarlandı. Güncellemek için kayıtlı commit ile kaynağın güncel hali
@@ -15,21 +15,15 @@ aynı `role.json` dosyalarına yazılır.
 | Rol (id) | Skill | Kaynak |
 |---|---|---|
 | Orkestra şefi (`sef`) | planning-and-task-breakdown, spec-driven-development | agent-skills |
-| Coder (genel) (`coder`) | incremental-implementation | agent-skills |
-| Backend (`backend`) | api-and-interface-design, observability-and-instrumentation | agent-skills |
-| Frontend (`frontend`) | frontend-ui-engineering | agent-skills |
-| Android (`android`) | android-app-engineering | panel |
-| Review (`review`) | code-review-and-quality | agent-skills |
-| Debug (`debug`) | debugging-and-error-recovery | agent-skills |
-| Kod kalitesi (`kalite`) | code-simplification | agent-skills |
-| Araştırma (`arastirma`) | source-driven-development | agent-skills |
-| Ops (`ops`) | ci-cd-and-automation | agent-skills |
-| Şeytanın avukatı (`avukat`) | doubt-driven-development | agent-skills |
-| Test / QA (`test`) | test-driven-development | agent-skills |
+| Geliştirici (`coder`) | incremental-implementation, api-and-interface-design, frontend-ui-engineering, android-app-engineering | agent-skills, panel (android) |
+| Review (`review`) | code-review-and-quality, code-simplification | agent-skills |
 | Güvenlik (`guvenlik`) | security-and-hardening | agent-skills |
+| Test / Debug (`test`) | test-driven-development, debugging-and-error-recovery | agent-skills |
+| Araştırma (`arastirma`) | source-driven-development | agent-skills |
 | Dokümantasyon (`dokuman`) | documentation-and-adrs | agent-skills |
+| Ops (`ops`) | ci-cd-and-automation, observability-and-instrumentation | agent-skills |
 
-Her role 1–2 skill verilir: her skill'in açıklaması her istekte bağlamdadır (~120 token), gövdesi yalnızca skill
+Rol başına skill sayısı az tutulur: her skill'in açıklaması her istekte bağlamdadır (~120 token), gövdesi yalnızca skill
 çağrılınca okunur.
 
 ## Panel (kendi skill'lerimiz)
@@ -59,11 +53,6 @@ Her role 1–2 skill verilir: her skill'in açıklaması her istekte bağlamdad�
   görev panosuna (`pano_ekle`, kart başına bir görev, panel kartı üyeye iletir), plan dokümanı grup notuna (`not_ekle`)
   yazılır; panel dışında kaynaktaki `tasks/plan.md` / `tasks/todo.md` geçerli. Panelde olmayan `/build` komutuna atıflar
   ve "şef kod yazmaz" ile çelişen uygulama adımı uyarlandı.
-- **doubt-driven-development:** Codex / Gemini CLI ile model dışı ikinci görüş bölümü çıkarıldı (panel yalnızca Claude
-  kullanır); yerine yüksek riskli kararda gözden geçiren alt ajanı farklı bir Claude modelinde çalıştırma kondu. Her
-  döngüde kullanıcıya soru sorma kuralı kaldırıldı (kullanıcı genelde yalnızca şefin terminalini okur); bulgular panelin
-  rapor kanallarıyla iletilir. Repoda olmayan `agents/` listesi ve `orchestration-patterns.md` atıfları çıkarıldı;
-  `/review` atıfları `code-review-and-quality`'ye çevrildi.
 - **Kopyalanmayan skill'lere atıflar çıkarıldı:** api-and-interface-design ← deprecation-and-migration;
   spec-driven-development ← incremental-implementation, context-engineering; code-review-and-quality ←
   performance-optimization, constraint-driven-development; security-and-hardening ← observability-and-instrumentation
