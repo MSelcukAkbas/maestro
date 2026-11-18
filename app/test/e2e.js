@@ -226,7 +226,7 @@ const SCENARIOS = {
       rows: [
         { key: 'r1', roleId: 'sef', accountId: acc, model: 'opus', talkAll: true, reportsTo: [] },
         { key: 'r2', roleId: 'coder', accountId: acc, model: 'sonnet', reportsTo: ['r1'] },
-        { key: 'r3', roleId: 'android', accountId: acc, model: 'sonnet', reportsTo: ['r1'] },
+        { key: 'r3', roleId: 'ops', accountId: acc, model: 'sonnet', reportsTo: ['r1'] },
       ],
     });
     spent += r.costUSD || 0;

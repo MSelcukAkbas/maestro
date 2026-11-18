@@ -150,14 +150,14 @@ test('prompts/: her rolün ayarı ve talimatı var, depodaki skill\'ler var olan
   const { Caps } = require('../services/setup/caps');
   const roles = prompts.roles();
   const ids = roles.map((r) => r.id);
-  assert.ok(ids.length >= 14, 'rol klasörleri okunamadı');
+  assert.ok(ids.length >= 8, 'rol klasörleri okunamadı');
   for (const r of roles) assert.ok(r.label && r.persona.trim() && r.gorevler.trim() && r.sinirlar.trim(), `${r.id}: ad, persona, görevler ya da sınırlar boş`);
   // Kullanıcı kararı (CLAUDE.md): şef opus, araştırma / doküman haiku, diğerleri sonnet; Fable yok.
   const model = Object.fromEntries(roles.map((r) => [r.id, r.model]));
   assert.strictEqual(model.sef, 'opus');
   assert.strictEqual(model.arastirma, 'haiku');
   assert.strictEqual(model.dokuman, 'haiku');
-  for (const id of ['coder', 'backend', 'frontend', 'android', 'review', 'debug', 'kalite', 'ops', 'avukat', 'test', 'guvenlik']) assert.strictEqual(model[id], 'sonnet', id);
+  for (const id of ['coder', 'review', 'ops', 'test', 'guvenlik']) assert.strictEqual(model[id], 'sonnet', id);
   const map = prompts.skillRoles();
   const names = new Caps(tmp('caps-r'), undefined, { map: () => ({}), set: () => {} }).builtins().map((x) => x.name);
   for (const n of Object.keys(map)) assert.ok(names.includes(n), `role.json'da bilinmeyen skill: ${n}`);
