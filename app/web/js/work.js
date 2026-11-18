@@ -138,9 +138,8 @@ function createTerm(sessionId, body) {
 
 // Rol renkleri ve ikonları (sekmeler, rol seçimi).
 const ROLE_COLORS = {
-  sef: '#f0b45a', coder: '#6aa8ff', review: '#b690ff', debug: '#ef6b6b', kalite: '#34d1a0',
-  arastirma: '#61d6d6', ops: '#e6894a', avukat: '#e879b5',
-  backend: '#4f7cff', frontend: '#2fc6e0', android: '#7fd35b',
+  sef: '#f0b45a', coder: '#6aa8ff', review: '#b690ff',
+  arastirma: '#61d6d6', ops: '#e6894a',
   test: '#c9d45a', guvenlik: '#ff8a5c', dokuman: '#9fb3c8',
 };
 const EXTRA_COLORS = ['#a3e635', '#fbbf24', '#38bdf8', '#f472b6', '#94a3b8'];
@@ -149,14 +148,8 @@ const ROLE_ICON_PATHS = {
   sef: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20a5 5 0 0 1 6-4"/>',
   coder: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
   review: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  debug: '<rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8 12H4M20 12h-4M8 16l-3 3M16 16l3 3M9 4l2 2M15 4l-2 2"/>',
-  kalite: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   arastirma: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   ops: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-  avukat: '<path d="M12 4v16M6 20h12M4 8h16M4 8l-2 5a3 3 0 0 0 4 0zM20 8l-2 5a3 3 0 0 0 4 0z"/>',
-  backend: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  frontend: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
-  android: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   test: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
   guvenlik: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   dokuman: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',

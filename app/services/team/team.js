@@ -147,7 +147,7 @@ const LEAD_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        rol: { type: 'string', description: 'rol kimliği ya da adı (ör. android, backend)' },
+        rol: { type: 'string', description: 'rol kimliği ya da adı (ör. coder, test)' },
         gerekce: { type: 'string', description: 'kullanıcıya gösterilecek kısa gerekçe: neden bu rol gerekli' },
         gorev: { type: 'string', description: 'yeni üyenin ilk görevi (isteğe bağlı); yoksa kendini tanıtıp görev bekler' },
         hesap: { type: 'string', description: 'hesap kısa adı ya da adı (isteğe bağlı)' },

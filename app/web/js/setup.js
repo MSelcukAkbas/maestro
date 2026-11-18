@@ -39,11 +39,11 @@ function roleDefaultEffort(roleId) {
   return (r && r.effort) || '';
 }
 
-// Kod yazan roller; akış notunda Review / Kod kalitesi ile birlikte anılır.
-const CODER_ROLES = ['coder', 'backend', 'frontend', 'android'];
+// Kod yazan rol; akış notunda Review ile birlikte anılır.
+const CODER_ROLES = ['coder'];
 
 const LINK_STYLES = [
-  ['zincir', 'İş akışı zinciri (kod → kalite → review → şef)'],
+  ['zincir', 'İş akışı zinciri (kod → review → şef)'],
   ['sef', 'Şef merkezli (herkes şefe)'],
   ['serbest', 'Serbest (herkes herkesle)'],
   ['elle', 'Elle (otomatik ayarlama kapalı)'],
@@ -162,18 +162,11 @@ const SetupView = {
     if (ids.includes('sef')) lines.push('- Şef görevi alt işlere böler, rolüne göre üyelere dağıtır; sonuçları birleştirip kullanıcıya özetler.');
     const writers = CODER_ROLES.filter((id) => ids.includes(id));
     const coders = writers.map((id) => (state.settings.roles.find((x) => x.id === id) || {}).label || id).join(', ');
-    if (writers.length > 1) lines.push(`- Kod işleri katmanına göre dağıtılır: ${coders}. API sözleşmesi değişirse Backend ilgili üyelere bildirir.`);
-    if (writers.length && ids.includes('kalite')) {
-      lines.push(ids.includes('review')
-        ? `- Akış: kod yazan üye (${coders}) yazar → Kod kalitesi değişikliği ve dayandığı mevcut kodu inceler, bulgularını yazana iletir → yazan üye uygun olanları uygular → Review inceler. Review sorun bulursa ilgili üyeye geri gönderir.`
-        : `- Kod yazan üye (${coders}) yazar; Kod kalitesi yeniden kullanım ve kalite bulgularını ona iletir, yazan üye uygun olanları uygular.`);
-    } else if (writers.length && ids.includes('review')) {
-      lines.push(`- Kod yazan üyenin (${coders}) değişiklikleri Review'a gider; Review sorun bulursa o üyeye geri gönderir, sorun yoksa onaylar.`);
+    if (writers.length && ids.includes('review')) {
+      lines.push(`- Kod yazan üyenin (${coders}) değişiklikleri Review'a gider; Review doğruluk ve kod kalitesine bakar, sorun bulursa o üyeye geri gönderir, sorun yoksa onaylar. Geri dönüşü zor kararlarda önce Review'un karşı görüşü alınır.`);
     }
-    if (ids.includes('debug')) lines.push('- Hata çıktığında Debug kök nedeni bulur, düzeltme önerisini ilgili üyeye iletir.');
     if (ids.includes('arastirma')) lines.push('- Araştırma gerektiren sorular Araştırma üyesine gider; cevabı soruyu soran üyeye döner.');
-    if (ids.includes('avukat')) lines.push('- Önemli plan ve kararlar uygulanmadan önce Şeytanın avukatına danışılır; ciddi itiraz yoksa iş devam eder.');
-    if (ids.includes('test')) lines.push('- Biten işi Test / QA doğrular: testleri yazar ve çalıştırır, arayüzü dener; hata bulursa ilgili üyeye geri gönderir.');
+    if (ids.includes('test')) lines.push('- Biten işi ve hataları Test / Debug ele alır: kök nedeni bulur, testleri yazar ve çalıştırır, arayüzü dener; hata bulursa ilgili üyeye geri gönderir.');
     if (ids.includes('guvenlik')) lines.push('- Yetki, girdi, gizli bilgi ya da dışa açık uç noktaya dokunan değişiklikler Güvenlik denetiminden geçer.');
     if (ids.includes('dokuman')) lines.push('- Davranışı ya da kurulumu değiştiren işler bitince Dokümantasyon belgeleri günceller.');
     if (ids.includes('ops')) lines.push('- Sunucu, dağıtım ve altyapı işleri Ops üyesine gider; etkisi olan her işlem kullanıcı onayıyla yapılır.');
@@ -196,7 +189,7 @@ const SetupView = {
     return lines.length ? `<div class="warnbox">${lines.map(esc).join('<br>')}</div>` : '';
   },
 
-  // Rol dağılımına göre bağlantıları kurar. Düzenler: zincir (kod yazan → kod kalitesi → review → şef; diğerleri şefe),
+  // Rol dağılımına göre bağlantıları kurar. Düzenler: zincir (kod yazan → review → şef; diğerleri şefe),
   // şef merkezli (herkes yalnızca şefe), serbest (herkes herkesle). Elle değiştirilen bağlantılara ("elle") dokunulmaz.
   autoLinks() {
     const f = this.form;
@@ -213,16 +206,10 @@ const SetupView = {
       if (r === lead) { r.reportsTo = []; continue; }
       if (style !== 'zincir') { r.reportsTo = keys([hub], r); continue; }
       const review = first('review');
-      const kalite = first('kalite');
       const coders = all(CODER_ROLES);
       let to;
-      if (CODER_ROLES.includes(r.roleId)) {
-        to = [kalite, review, lead];
-        // API sözleşmesi değişince Backend, arayüz tarafındaki üyelere bildirir.
-        if (r.roleId === 'backend') to.push(...all(['frontend', 'android']));
-      } else if (r.roleId === 'kalite') to = coders.length ? coders : [review || lead];
-      else if (r.roleId === 'review') to = lead ? [lead] : coders;
-      else if (['debug', 'test', 'guvenlik'].includes(r.roleId)) to = lead ? [lead] : coders;
+      if (CODER_ROLES.includes(r.roleId)) to = [review, lead];
+      else if (['review', 'test', 'guvenlik'].includes(r.roleId)) to = lead ? [lead] : coders;
       else to = [hub];
       r.reportsTo = keys(to, r);
     }
