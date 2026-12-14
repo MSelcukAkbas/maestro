@@ -15,7 +15,7 @@ const ProjectsView = {
               <p class="sub">Oturumlar, seçtiğin projenin klasöründe açılır.</p>
             </div>
             <form class="actions" id="add-form">
-              <input id="add-path" aria-label="Klasör yolu" placeholder="C:\\Users\\akbas\\Desktop\\proje" style="width: 288px; max-width: 100%" class="mono" autocomplete="off">
+              <input id="add-path" aria-label="Klasör yolu" placeholder="C:\\Users\\kullanici\\Desktop\\proje" style="width: 288px; max-width: 100%" class="mono" autocomplete="off">
               <button class="btn primary" type="submit">Klasör ekle</button>
             </form>
           </div>

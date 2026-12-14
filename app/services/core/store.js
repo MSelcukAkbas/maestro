@@ -18,10 +18,9 @@ const DEFAULT_SETTINGS = {
   // Bağlam yüzdesi için model ailesi başına pencere (token). Modelin gerçek sınırı farklıysa Ayarlar'dan düzeltilir.
   contextWindows: { opus: 1000000, sonnet: 1000000, haiku: 200000 },
   allowedDirs: [path.join(HOME, 'Desktop')],
+  // İlk açılışta yalnız varsayılan Claude Code hesabı; diğer hesaplar Ayarlar > Hesaplar'dan eklenir.
   accounts: [
-    { id: '32', name: 'claude32', configDir: path.join(HOME, '.claude'), color: 'blue' },
-    { id: '37', name: 'claude37', configDir: path.join(HOME, '.claude-alt'), color: 'amber' },
-    { id: 'selo', name: 'claudeselo', configDir: path.join(HOME, '.claude-alt2'), color: 'violet' },
+    { id: 'ana', name: 'claude', configDir: path.join(HOME, '.claude'), color: 'blue' },
   ],
 };
 
