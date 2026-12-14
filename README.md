@@ -2,7 +2,21 @@
 
 Birden çok Claude Code oturumunu rollere ayrılmış bir ekip olarak tek panelden yönetmek için yerel web paneli.
 
-Panelin tamamı `app/` altındadır; başlatmak için `app/Maestro.bat`. Aşağıdaki komutlar `app/` içinde çalıştırılır.
+![Maestro: şef, geliştirici ve review oturumları tek ekranda](docs/ekran/maestro-ekip.png)
+
+## Ne yapar
+
+- **Roller:** her oturumun bir rolü vardır. Şef işi böler, geliştirici kodu yazar, review inceler.
+- **Tek ekran:** tüm oturumlar yan yana; kim çalışıyor, kim onay bekliyor bir bakışta görünür.
+- **Kurulum:** rol, model, hesap ve bağlantı haritası (kim kime rapor verir) tek sayfada.
+- **Skill optimizasyonu:** rolün kullanmayacağı skill'leri kapatıp istek başına bağlamı küçültür (aşağıda).
+
+![Maestro kurulum ekranı: roller, hesaplar ve bağlantı haritası](docs/ekran/maestro-kurulum.png)
+
+## Başlatma
+
+Node.js gerekir. Panelin tamamı `app/` altındadır; `app/Maestro.bat` bağımlılıkları kurar ve paneli tarayıcıda açar.
+Aşağıdaki komutlar `app/` içinde çalıştırılır.
 
 ## Testler
 
